@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Báo Cáo AI 4K — Tam Công Chúa (6 Siêu Thị)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #F1F5F9;
+      color: #0F172A;
+      margin: 0;
+    }
+    .brand-blue { background: linear-gradient(135deg, #0072BC 0%, #0095E8 55%, #0077C8 100%); }
+    .brand-teal { background: linear-gradient(135deg, #0F766E 0%, #0D9488 55%, #0E7490 100%); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    .tap-btn { min-height: 44px; touch-action: manipulation; }
+    .toast-enter { animation: slideUp 0.25s ease-out forwards; }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translate(-50%, 16px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===================== LOGIN SCREEN ===================== -->
+  <div id="loginView" class="min-h-screen flex flex-col items-center justify-center p-4 bg-gradient-to-br from-sky-700 via-sky-600 to-teal-600">
+    <div class="w-full max-w-sm bg-white rounded-3xl shadow-2xl overflow-hidden">
+      <div class="brand-blue text-white px-6 py-6 text-center">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-white/20 backdrop-blur flex items-center justify-center mb-3 shadow-inner">
+          <i data-lucide="bar-chart-3" class="w-7 h-7 text-white"></i>
+        </div>
+        <h1 class="text-lg font-black tracking-tight">BÁO CÁO AI 4K · TAM CÔNG CHÚA</h1>
+        <p class="text-xs text-sky-100 font-medium mt-1">6 Siêu thị · 3 Cụm · Phân quyền Quản lý</p>
+      </div>
+
+      <form id="loginForm" class="p-5 space-y-3.5">
+        <div>
+          <label class="block text-xs font-extrabold text-slate-600 mb-1">Mã số nhân viên quản lý (Không cần mật khẩu)</label>
+          <input id="loginManagerId" type="text" inputmode="text" placeholder="Nhập mã NV quản lý (65228, 22000, 28343)" autocomplete="username" class="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-base font-extrabold text-slate-800 tracking-wide focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+
+        <div id="loginErr" class="hidden text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></div>
+
+        <button id="btnLoginSubmit" type="submit" class="tap-btn w-full py-3 rounded-xl brand-blue text-white text-sm font-extrabold shadow-md hover:brightness-105 active:scale-[0.99] transition">
+          Vào Cụm của tôi
+        </button>
+
+        <div class="pt-2 border-t border-slate-100 space-y-1.5">
+          <p class="text-[11px] font-bold text-slate-400 text-center">Vào nhanh để kiểm tra phân quyền theo Cụm</p>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button id="btnQuick65228" type="button" class="tap-btn px-2 py-2 rounded-xl bg-teal-50 border border-teal-200 text-teal-800 text-[11px] font-extrabold hover:bg-teal-100 transition">
+              65228<br><span class="text-[9px] font-semibold opacity-80">Cụm 1752 (2 kho)</span>
+            </button>
+            <button id="btnQuick22000" type="button" class="tap-btn px-2 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-extrabold hover:bg-amber-100 transition">
+              22000<br><span class="text-[9px] font-semibold opacity-80">Cụm 3007 (2 kho)</span>
+            </button>
+            <button id="btnQuick28343" type="button" class="tap-btn px-2 py-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 text-[11px] font-extrabold hover:bg-sky-100 transition">
+              28343<br><span class="text-[9px] font-semibold opacity-80">Cụm 131 (2 kho)</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+    <p class="text-[11px] text-sky-100/90 font-medium mt-4 text-center">Khu vực Tam Công Chúa · 6 Siêu Thị</p>
+  </div>
+
+  <!-- ===================== MAIN APP VIEW ===================== -->
+  <div id="appView" class="hidden pb-24">
+    <!-- Sticky Top Header -->
+    <header id="appHeader" class="brand-blue text-white sticky top-0 z-30 shadow-md transition-colors">
+      <div class="max-w-3xl mx-auto px-3.5 py-2.5 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span id="headerStoreBadge" class="px-2 py-0.5 rounded-md bg-white/20 text-[11px] font-black shrink-0">KHO 12176</span>
+            <h1 id="headerUserBadge" class="text-xs sm:text-sm font-extrabold truncate">Quản lý Vùng</h1>
+          </div>
+          <p id="headerMeta" class="text-[11px] text-sky-100 font-medium truncate mt-0.5">ĐMS_QNG_BSO - Bình Hiệp</p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnOpenAdmin" type="button" class="hidden tap-btn px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-extrabold flex items-center gap-1 transition">
+            <i data-lucide="users" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">20 Cụm</span>
+          </button>
+          <button id="btnApiKey" type="button" class="tap-btn px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-extrabold flex items-center gap-1 transition">
+            <span id="apiDot" class="w-2 h-2 rounded-full bg-emerald-300 shrink-0"></span>
+            <span id="apiBtnText" class="hidden sm:inline">AI Key</span>
+          </button>
+          <button id="btnLogout" type="button" class="tap-btn px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-rose-500/80 text-xs font-extrabold flex items-center gap-1 transition" title="Đăng xuất">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-3xl mx-auto px-3 sm:px-4 pt-3 space-y-3">
+      <!-- STEP 1: Store Picker (29 Hà Tĩnh Stores filtered by User Permissions) -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-3 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">1. Chọn siêu thị (<span id="allowedStoreCount">6</span> kho)</span>
+          <span id="selectedClusterBadge" class="text-[11px] font-bold text-sky-700">Cụm 1752 · DMS</span>
+        </div>
+
+        <!-- Search & Channel Filters (shown if user has > 2 stores) -->
+        <div id="storeFilterBar" class="space-y-2">
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="inpStoreSearch" type="text" placeholder="Tìm nhanh mã kho, tên siêu thị (vd: 12176, 1752, 3007, 9904, 311, 12947)..." class="w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 py-2 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <div id="channelPills" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+        </div>
+
+        <!-- Store Cards Grid -->
+        <div id="storeListGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-[210px] overflow-y-auto pr-0.5"></div>
+
+        <!-- Report Mode Tabs -->
+        <div class="pt-1 border-t border-slate-100">
+          <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+            <button type="button" data-module="luyke" class="module-tab-btn tap-btn rounded-lg py-2 px-2 text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="calendar-range" class="w-4 h-4 shrink-0"></i>
+              <span>Lũy kế + Thi đua</span>
+            </button>
+            <button type="button" data-module="realtime" class="module-tab-btn tap-btn rounded-lg py-2 px-2 text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="activity" class="w-4 h-4 shrink-0"></i>
+              <span>Realtime + Thi đua</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 2: Upload 2 Screenshots -> Gemini Vision AI -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-3.5">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-6 h-6 rounded-full bg-sky-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0">2</span>
+            <h2 id="uploadSectionTitle" class="text-sm font-extrabold text-slate-800 truncate">Gửi 2 ảnh Realtime &amp; Thi đua — Kho 12176</h2>
+          </div>
+          <span id="uploadLockBadge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 shrink-0">AI Vision · 12176</span>
+        </div>
+
+        <label for="screenshotInput" id="uploadZone" class="block w-full rounded-2xl border-2 border-dashed border-sky-400 bg-sky-50/70 hover:bg-sky-50 active:bg-sky-100/80 transition cursor-pointer p-4 text-center">
+          <input id="screenshotInput" type="file" accept="image/*" multiple class="hidden" />
+          <div class="flex flex-col items-center justify-center gap-1.5">
+            <div id="uploadIconWrap" class="w-11 h-11 rounded-2xl bg-sky-600 text-white flex items-center justify-center shadow-sm">
+              <i data-lucide="sparkles" class="w-5 h-5"></i>
+            </div>
+            <p id="uploadCtaTitle" class="text-sm font-extrabold text-slate-800">Chạm chọn 2 ảnh (Doanh thu + Thi đua)</p>
+            <p class="text-[11px] text-slate-500">AI đọc chuẩn xác 100% số liệu &amp; lên bảng 4K cho đúng kho đang chọn</p>
+          </div>
+        </label>
+
+        <!-- AI Loading -->
+        <div id="aiLoadingWrap" class="hidden mt-3 bg-sky-50 border border-sky-200 rounded-xl p-3">
+          <div class="flex items-center justify-between text-xs font-bold text-sky-800 mb-1.5">
+            <span id="aiStatusText" class="flex items-center gap-1.5">
+              <i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>
+              AI đang đọc ảnh chụp màn hình...
+            </span>
+            <span id="aiTimerText" class="text-[11px] font-extrabold">...</span>
+          </div>
+          <div class="w-full h-2 bg-sky-200 rounded-full overflow-hidden">
+            <div id="aiProgressBar" class="h-full bg-sky-600 rounded-full transition-all duration-300" style="width: 35%"></div>
+          </div>
+        </div>
+
+        <!-- AI Error -->
+        <div id="aiErrorWrap" class="hidden mt-3 bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-800">
+          <div class="font-extrabold flex items-center gap-1.5 mb-0.5">
+            <i data-lucide="alert-circle" class="w-4 h-4 text-rose-600 shrink-0"></i>
+            <span>Không gọi được AI</span>
+          </div>
+          <p id="aiErrorText" class="text-[11px] leading-relaxed"></p>
+        </div>
+
+        <!-- Thumbnails -->
+        <div id="uploadedThumbsWrap" class="hidden mt-3">
+          <div class="flex items-center justify-between mb-1.5">
+            <span id="thumbsLabel" class="text-xs font-bold text-slate-600">Ảnh vừa gửi</span>
+            <div class="flex items-center gap-3">
+              <button id="btnReRunAi" type="button" class="text-xs font-extrabold text-sky-700 hover:underline">Đọc lại</button>
+              <button id="btnClearImages" type="button" class="text-xs font-semibold text-rose-600 hover:underline">Xóa</button>
+            </div>
+          </div>
+          <div id="uploadedThumbs" class="flex gap-2 overflow-x-auto pb-1 no-scrollbar"></div>
+        </div>
+
+        <div class="mt-2.5 flex items-center justify-end pt-2 border-t border-slate-100">
+          <button id="btnToggleEditor" type="button" class="text-xs font-bold text-sky-700 hover:text-sky-900 flex items-center gap-1 py-1">
+            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+            <span id="editorToggleLabel">Chỉnh nhanh số liệu</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Collapsible Quick Editor -->
+      <section id="editorSection" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200/90 p-3.5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 id="editorTitle" class="text-sm font-extrabold text-slate-800 truncate">Sửa số liệu</h2>
+          <button id="btnAddProgram" type="button" class="text-xs font-bold text-sky-700 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-lg flex items-center gap-1 shrink-0">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Thêm ngành
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-0.5">Ngày</label>
+            <input id="inpDate" type="text" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-0.5">Giờ</label>
+            <input id="inpTime" type="text" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-0.5">Tiến độ (%)</label>
+            <input id="inpTimeProgress" type="number" step="0.1" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-0.5">Ngày bán</label>
+            <input id="inpElapsedDays" type="number" min="1" max="31" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold" />
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label class="block text-[11px] font-bold text-slate-500 mb-0.5">Tổng ngày</label>
+            <input id="inpTotalDays" type="number" min="28" max="31" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold" />
+          </div>
+        </div>
+
+        <div id="fieldsLuyKe" class="hidden bg-emerald-50/70 border border-emerald-200 rounded-xl p-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Target tháng</label>
+            <input id="edTargetMonth" type="number" step="0.1" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-extrabold" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Lũy kế QĐ</label>
+            <input id="edLkMonth" type="number" step="0.1" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-extrabold text-emerald-700" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Dự kiến tháng</label>
+            <input id="edDkMonth" type="number" step="0.1" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-extrabold text-sky-700" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">TLPVTC LK (%)</label>
+            <input id="edTlpvtcMonth" type="number" step="0.1" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-bold text-pink-700" />
+          </div>
+        </div>
+
+        <div id="fieldsRealtime" class="hidden bg-sky-50/70 border border-sky-200 rounded-xl p-2.5 grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">DT QĐ ngày</label>
+            <input id="edDtToday" type="number" step="0.1" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-extrabold text-amber-700" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">DT dự kiến</label>
+            <input id="edDkToday" type="number" step="0.1" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Target ngày</label>
+            <input id="edTargetToday" type="number" step="0.1" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-extrabold text-cyan-700" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">SSG (%)</label>
+            <input id="edSsgToday" type="number" step="0.1" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-bold" />
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">TLPVTC (%)</label>
+            <input id="edTlpvtcToday" type="number" step="0.1" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-bold text-pink-700" />
+          </div>
+        </div>
+
+        <div id="programEditorList" class="space-y-2 max-h-[300px] overflow-y-auto pr-0.5"></div>
+      </section>
+
+      <!-- STEP 3: Live Board Preview -->
+      <section class="space-y-2">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-sky-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0">3</span>
+          <h2 id="previewTitle" class="text-sm sm:text-base font-extrabold text-slate-800">Bảng Xem Trước 4K</h2>
+        </div>
+        <div id="boardPreview" class="bg-[#F4F7FA] rounded-2xl shadow-md border border-slate-300 overflow-hidden"></div>
+      </section>
+    </main>
+
+    <!-- Fixed Bottom Mobile Action Bar -->
+    <div class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-3.5 py-2.5 shadow-[0_-4px_16px_rgba(15,23,42,0.08)]">
+      <div class="max-w-3xl mx-auto flex items-center gap-2.5">
+        <button id="btnBottomEdit" type="button" class="tap-btn px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 shrink-0">
+          <i data-lucide="pencil" class="w-4 h-4"></i>
+          <span>Sửa số</span>
+        </button>
+        <button id="btnDownload4K" type="button" class="tap-btn flex-1 py-2.5 px-4 rounded-xl brand-blue hover:brightness-105 active:scale-[0.99] text-white text-sm sm:text-base font-extrabold flex items-center justify-center gap-2 shadow-md transition">
+          <i data-lucide="image-down" class="w-5 h-5 shrink-0"></i>
+          <span id="btnDownloadLabel" class="truncate">Tải ảnh 4K</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Admin 12 Accounts Manager -->
+  <div id="adminModal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between">
+        <h3 class="text-sm font-extrabold flex items-center gap-2"><i data-lucide="users" class="w-4 h-4 text-sky-400"></i> Danh sách 20 Cụm &amp; Mã NV Quản lý</h3>
+        <button id="btnCloseAdmin" type="button" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="adminUserList" class="p-3.5 space-y-2 overflow-y-auto flex-1 bg-slate-50"></div>
+      <div class="p-3 border-t border-slate-200 bg-white flex items-center justify-between gap-2">
+        <p class="text-[11px] text-slate-500">Chỉnh sửa xong có thể sao chép cấu hình vào Vercel.</p>
+        <button id="btnCopyUsersJson" type="button" class="px-3 py-2 rounded-xl bg-sky-600 text-white text-xs font-extrabold shrink-0">Sao chép JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Fallback API Key (when running outside Vercel server) -->
+  <div id="apiKeyModal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between">
+        <h3 class="text-sm font-extrabold flex items-center gap-2"><i data-lucide="key-round" class="w-4 h-4 text-amber-400"></i> Cài đặt Gemini AI Key (Chế độ xem thử)</h3>
+        <button id="btnCloseApiModal" type="button" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-4 space-y-3">
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Khi đưa lên <strong>Vercel</strong>, API Key được giấu trên máy chủ (nhân viên chỉ cần nhập mã NV, không cần nhập Key). Ở chế độ xem thử này, bạn có thể dán Gemini API Key cá nhân để test ngay.
+        </p>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Gemini API Key</label>
+          <input id="inpApiKey" type="password" placeholder="AIzaSy..." class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-xs font-mono" />
+        </div>
+        <button id="btnSaveApi" type="button" class="tap-btn w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-extrabold">Lưu API Key</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Image Preview Modal -->
+  <div id="imageModal" class="hidden fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+        <h3 id="modalTitle" class="text-sm font-extrabold text-slate-800 truncate">Xem ảnh</h3>
+        <button id="btnCloseModal" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-3 overflow-auto flex-1 bg-slate-100 flex items-center justify-center">
+        <img id="modalImg" src="" alt="Preview" class="max-w-full h-auto rounded-lg shadow" />
+      </div>
+      <div id="modalFooter" class="hidden px-4 py-3 border-t border-slate-200 bg-white flex items-center justify-between gap-2">
+        <p class="text-[11px] text-slate-500">Trên iPhone: nhấn giữ ảnh để Lưu vào Ảnh.</p>
+        <button id="btnModalDownloadAgain" type="button" class="px-3.5 py-2 rounded-xl bg-sky-600 text-white text-xs font-extrabold shrink-0">Tải lại PNG</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-full shadow-lg max-w-[90vw] text-center"></div>
+  <canvas id="exportCanvas" class="hidden"></canvas>
+  <canvas id="resizeCanvas" class="hidden"></canvas>
+
+  <script>
+    (function () {
+      const STORES_29 = [{"code": "12176", "name": "ĐMS_QNG_BSO - Bình Hiệp", "channel": "DMS", "cluster": "Cụm 1752", "managerId": "65228"}, {"code": "1752", "name": "ĐMM_QNG_BSO - 484 Phạm Văn Đồng", "channel": "DMX", "cluster": "Cụm 1752", "managerId": "65228"}, {"code": "3007", "name": "ĐMM_QNG_QNG - 396 Nguyễn Văn Linh", "channel": "DMX", "cluster": "Cụm 3007", "managerId": "22000"}, {"code": "9904", "name": "ĐMS_QNG_STI - Quốc lộ 24B", "channel": "DMS", "cluster": "Cụm 3007", "managerId": "22000"}, {"code": "311", "name": "TGD_QNG_DPH - 600 Nguyễn Nghiêm", "channel": "TGDD", "cluster": "Cụm 131", "managerId": "28343"}, {"code": "12947", "name": "ĐMS_QNG_KCU - Phổ Cường", "channel": "DMS", "cluster": "Cụm 131", "managerId": "28343"}];
+
+      const DATA_KEY = 'mwg_tamcongchua_6_vercel_data_v1';
+      const AUTH_KEY = 'mwg_tamcongchua_6_vercel_auth_v1';
+      const API_KEY_STORAGE = 'mwg_gemini_api_key_v1';
+
+      function buildClusterDirectory() {
+        const map = {};
+        STORES_29.forEach(s => {
+          if (!map[s.managerId]) {
+            map[s.managerId] = { managerId: s.managerId, clusters: new Set(), stores: [] };
+          }
+          map[s.managerId].clusters.add(s.cluster);
+          map[s.managerId].stores.push(s);
+        });
+        return Object.values(map).map(x => ({
+          managerId: x.managerId,
+          cluster: Array.from(x.clusters).join(', '),
+          stores: x.stores
+        })).sort((a, b) => a.cluster.localeCompare(b.cluster, 'vi'));
+      }
+
+      function findLocalSession(managerCode) {
+        const code = String(managerCode || '').trim().toLowerCase();
+        if (!code) return null;
+
+        const matched = STORES_29.filter(s => s.managerId.toLowerCase() === code);
+        if (!matched.length) return null;
+        const clusters = [...new Set(matched.map(s => s.cluster))].join(', ');
+        return {
+          managerId: matched[0].managerId,
+          cluster: clusters,
+          name: `${clusters} · NV ${matched[0].managerId}`,
+          role: 'manager',
+          stores: matched.map(s => s.code)
+        };
+      }
+      let currentUser = loadAuth();
+      let storeDataMap = loadStoreData();
+      let activeStoreCode = '12176';
+      let activeModule = 'realtime';
+      let searchQuery = '';
+      let activeChannel = 'ALL';
+      let imageBuckets = {};
+      let lastExportDataUrl = '';
+      let lastExportFilename = '';
+      let toastTimer = null;
+
+
+
+      function loadAuth() {
+        try { const r = localStorage.getItem(AUTH_KEY); if (r) return JSON.parse(r); } catch (e) {}
+        return null;
+      }
+      function saveAuth(u) {
+        try {
+          if (u) localStorage.setItem(AUTH_KEY, JSON.stringify(u));
+          else localStorage.removeItem(AUTH_KEY);
+        } catch (e) {}
+      }
+
+      function getApiKey() { try { return (localStorage.getItem(API_KEY_STORAGE) || '').trim(); } catch (e) { return ''; } }
+      function setApiKey(k) { try { localStorage.setItem(API_KEY_STORAGE, (k || '').trim()); } catch (e) {} }
+
+      function defaultStoreRecord(meta) {
+        const base = {
+          code: meta.code,
+          name: meta.name,
+          channel: meta.channel,
+          cluster: meta.cluster,
+          dateStr: '05/12/2026',
+          timeStr: '21:32',
+          timeProgressPct: 97.0,
+          elapsedDays: 4,
+          totalDays: 31,
+          dtToday: 0, dkToday: 0, targetToday: 100, htTodayPctOverride: null, ssgToday: 0, tlpvtcToday: 0, traChamToday: null,
+          targetMonth: 3000, lkMonth: 0, dkMonth: 0, htMonthPctOverride: null, tlpvtcMonth: 0, traChamLk: null,
+          realtimePrograms: [],
+          luykePrograms: []
+        };
+        if (meta.code === '1515') {
+          Object.assign(base, {
+            dtToday: 37, dkToday: 40, targetToday: 181, htTodayPctOverride: 20.5, ssgToday: -68.1, tlpvtcToday: 30.7,
+            realtimePrograms: [
+              { id: 'r1', name: 'Bảo hiểm tổng', unit: 'DT', actual: 8.26, target: 6.15, htPct: 134.3 },
+              { id: 'r2', name: 'Bảo hiểm NCC', unit: 'DT', actual: 4.09, target: 4.56, htPct: 89.6 },
+              { id: 'r3', name: 'Đồng hồ & Smartwatch', unit: 'DT', actual: 2.76, target: 3.29, htPct: 83.8 },
+              { id: 'r4', name: 'Sim + VAS', unit: 'DT', actual: 1.09, target: 1.34, htPct: 81.3 },
+              { id: 'r5', name: 'Trả chậm Home Credit', unit: 'DT', actual: 5.64, target: 26.95, htPct: 20.9 },
+              { id: 'r6', name: 'Tablet & Điện thoại Android', unit: 'DT', actual: 8.78, target: 44.34, htPct: 19.8 }
+            ]
+          });
+        } else if (meta.code === '4574') {
+          Object.assign(base, {
+            timeStr: '21:31', elapsedDays: 3,
+            dtToday: 28, dkToday: 30, targetToday: 110, htTodayPctOverride: 25.7, ssgToday: -69.1, tlpvtcToday: 13.2,
+            targetMonth: 2593, lkMonth: 203, dkMonth: 2088, htMonthPctOverride: 80.5, tlpvtcMonth: 25.9,
+            luykePrograms: [
+              { id: 'lk1', name: 'Máy giặt, Máy sấy, Máy rửa chén', unit: 'DT', actual: 83.56, target: 474.09, htProjPct: 181.3 },
+              { id: 'lk2', name: 'Loa', unit: 'DT', actual: 0.55, target: 4.91, htProjPct: 114.5 },
+              { id: 'lk3', name: 'Trả chậm Home Credit', unit: 'DT', actual: 41.82, target: 514.98, htProjPct: 83.6 }
+            ]
+          });
+        }
+        return base;
+      }
+
+      function loadStoreData() {
+        const map = {};
+        STORES_29.forEach(s => { map[s.code] = defaultStoreRecord(s); });
+        try {
+          const r = localStorage.getItem(DATA_KEY);
+          if (r) {
+            const parsed = JSON.parse(r);
+            Object.keys(parsed || {}).forEach(code => {
+              if (map[code]) map[code] = Object.assign(map[code], parsed[code]);
+            });
+          }
+        } catch (e) {}
+        return map;
+      }
+      function saveStoreData() { try { localStorage.setItem(DATA_KEY, JSON.stringify(storeDataMap)); } catch (e) {} }
+
+      function allowedStores() {
+        if (!currentUser) return [];
+        if (currentUser.stores.includes('ALL')) return STORES_29;
+        return STORES_29.filter(s => currentUser.stores.includes(s.code));
+      }
+
+      function currentStore() { return storeDataMap[activeStoreCode] || storeDataMap[STORES_29[0].code]; }
+      function currentPrograms() {
+        const st = currentStore();
+        return activeModule === 'luyke' ? st.luykePrograms : st.realtimePrograms;
+      }
+      function setCurrentPrograms(arr) {
+        const st = currentStore();
+        if (activeModule === 'luyke') st.luykePrograms = arr;
+        else st.realtimePrograms = arr;
+      }
+      function bucketKey() { return `${activeStoreCode}_${activeModule}`; }
+
+      function fmtVi(val, decimals = 2, forceIntAbove = 100) {
+        if (val === null || val === undefined || isNaN(val)) return '—';
+        const num = Number(val);
+        if (decimals === 0 || (Math.abs(num) >= forceIntAbove && decimals > 0)) {
+          return Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        }
+        const fixed = num.toFixed(decimals);
+        const parts = fixed.split('.');
+        const intPart = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        return parts[1] ? `${intPart},${parts[1]}` : intPart;
+      }
+      function fmtPct1(val) {
+        if (val === null || val === undefined || isNaN(val)) return '0%';
+        const n = Number(val);
+        if (Math.abs(n) < 0.05) return '0%';
+        return `${n.toFixed(1).replace('.', ',')}%`;
+      }
+      function fmtSignedPct(val) {
+        if (val === null || val === undefined || isNaN(val)) return '0,0%';
+        const n = Number(val);
+        return `${n > 0 ? '+' : ''}${n.toFixed(1).replace('.', ',')}%`;
+      }
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        el.classList.add('toast-enter');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.classList.add('hidden'); el.classList.remove('toast-enter'); }, 3000);
+      }
+
+      function calcStoreMetrics(s) {
+        const elapsed = Math.max(1, Number(s.elapsedDays) || 1);
+        const total = Math.max(28, Number(s.totalDays) || 30);
+        const remDays = Math.max(1, total - elapsed);
+        const tp = Math.min(100, Math.max(0, Number(s.timeProgressPct) || 0));
+
+        const targetToday = Number(s.targetToday) || 0;
+        const dtToday = Number(s.dtToday) || 0;
+        const htTodayPct = (s.htTodayPctOverride !== null && s.htTodayPctOverride !== undefined && s.htTodayPctOverride !== '')
+          ? Number(s.htTodayPctOverride)
+          : (targetToday > 0 ? (dtToday / targetToday) * 100 : 0);
+        const diffToday = dtToday - targetToday;
+        const onPace = htTodayPct >= tp;
+
+        const targetMonth = Number(s.targetMonth) || 0;
+        const lkMonth = Number(s.lkMonth) || 0;
+        const dkMonth = Number(s.dkMonth) || 0;
+        const htDkPct = (s.htMonthPctOverride !== null && s.htMonthPctOverride !== undefined && s.htMonthPctOverride !== '')
+          ? Number(s.htMonthPctOverride)
+          : (targetMonth > 0 ? (dkMonth / targetMonth) * 100 : 0);
+        const conLaiThang = Math.max(0, targetMonth - lkMonth);
+        const conLaiMoiNgay = conLaiThang / remDays;
+
+        const rtRows = (s.realtimePrograms || []).map((p, idx) => {
+          const actual = Number(p.actual) || 0;
+          const target = Number(p.target) || 0;
+          const htPct = (p.htPct !== undefined && p.htPct !== null && p.htPct !== '')
+            ? Number(p.htPct) : (target > 0 ? (actual / target) * 100 : 0);
+          const remToday = target - actual;
+          const pOnPace = htPct >= tp;
+          const nearGoal = !pOnPace && htPct >= 80;
+          return { ...p, origIdx: idx, actual, target, htPct, remToday, onPace: pOnPace, nearGoal };
+        }).sort((a, b) => {
+          if (a.htPct > 0 && b.htPct <= 0) return -1;
+          if (a.htPct <= 0 && b.htPct > 0) return 1;
+          if (a.htPct > 0 && b.htPct > 0) return b.htPct - a.htPct;
+          return a.origIdx - b.origIdx;
+        });
+
+        const lkRows = (s.luykePrograms || []).map((p, idx) => {
+          const actual = Number(p.actual) || 0;
+          const target = Number(p.target) || 0;
+          const htProjPct = (p.htProjPct !== undefined && p.htProjPct !== null && p.htProjPct !== '')
+            ? Number(p.htProjPct) : (target > 0 ? ((actual / elapsed) * total / target) * 100 : 0);
+          const remMonth = Math.max(0, target - actual);
+          const remPerDay = remMonth / remDays;
+          return { ...p, origIdx: idx, actual, target, htProjPct, remMonth, remPerDay };
+        }).sort((a, b) => b.htProjPct - a.htProjPct);
+
+        return {
+          ...s, elapsed, total, remDays, tp, htTodayPct, diffToday, onPace, htDkPct, conLaiThang, conLaiMoiNgay,
+          rtRows, lkRows,
+          achievedTodayCount: rtRows.filter(r => r.onPace).length,
+          nearTodayCount: rtRows.filter(r => r.nearGoal).length,
+          missTodayCount: rtRows.filter(r => !r.onPace && !r.nearGoal).length,
+          totalRtPrograms: rtRows.length,
+          achievedMonthCount: lkRows.filter(r => r.htProjPct >= 100).length,
+          totalLkPrograms: lkRows.length
+        };
+      }
+
+      // =====================================================
+      // DUAL-MODE AI EXTRACTION (Vercel /api/analyze OR Direct Gemini Key)
+      // =====================================================
+      function fileToResizedBase64(file) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          const url = URL.createObjectURL(file);
+          img.onload = () => {
+            URL.revokeObjectURL(url);
+            const maxW = 1200;
+            const scale = img.width > maxW ? (maxW / img.width) : 1;
+            const w = Math.round(img.width * scale);
+            const h = Math.round(img.height * scale);
+            const c = document.getElementById('resizeCanvas');
+            c.width = w; c.height = h;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(c.toDataURL('image/jpeg', 0.90).split(',')[1]);
+          };
+          img.onerror = (err) => { URL.revokeObjectURL(url); reject(err); };
+          img.src = url;
+        });
+      }
+
+      async function resolveFlashModel(apiKey) {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+        const j = await r.json();
+        if (!r.ok || !Array.isArray(j.models)) return 'gemini-3.5-flash-lite';
+        const list = j.models
+          .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+          .map(m => (m.name || '').replace(/^models\//, ''))
+          .filter(n => /gemini/i.test(n) && /flash/i.test(n));
+        return list.find(n => /3\.5-flash-lite/i.test(n)) || list.find(n => /flash-lite/i.test(n)) || list[0] || 'gemini-3.5-flash-lite';
+      }
+
+      async function analyzeImages(files) {
+        const st = currentStore();
+        const isLK = activeModule === 'luyke';
+        const loadWrap = document.getElementById('aiLoadingWrap');
+        const errWrap = document.getElementById('aiErrorWrap');
+        const statusTxt = document.getElementById('aiStatusText');
+        const timerTxt = document.getElementById('aiTimerText');
+        const bar = document.getElementById('aiProgressBar');
+
+        errWrap.classList.add('hidden');
+        loadWrap.classList.remove('hidden');
+        bar.style.width = '25%';
+        const t0 = Date.now();
+        const tick = setInterval(() => { timerTxt.textContent = `${((Date.now() - t0) / 1000).toFixed(1)}s`; }, 200);
+
+        try {
+          const imagesB64 = [];
+          for (let i = 0; i < files.length; i++) imagesB64.push(await fileToResizedBase64(files[i]));
+          bar.style.width = '55%';
+          statusTxt.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> AI đang đọc số liệu Kho ${st.code}...`;
+          if (window.lucide) lucide.createIcons();
+
+          let data = null;
+
+          // 1) Try Vercel Serverless Proxy first (when deployed on a real web domain)
+          if (location.protocol.startsWith('http') && !location.hostname.includes('usercontent') && !location.hostname.includes('about')) {
+            try {
+              const sResp = await fetch('/api/analyze', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  managerId: currentUser.managerId,
+                  storeCode: st.code,
+                  mode: activeModule,
+                  images: imagesB64
+                })
+              });
+              if (sResp.ok) {
+                const j = await sResp.json();
+                if (j && j.data) data = j.data;
+              } else if (sResp.status !== 404) {
+                const j = await sResp.json().catch(() => ({}));
+                throw new Error(j.error || `Server HTTP ${sResp.status}`);
+              }
+            } catch (serverErr) {
+              if (!/404|Failed to fetch|NetworkError/i.test(String(serverErr.message || serverErr))) {
+                throw serverErr;
+              }
+            }
+          }
+
+          // 2) Fallback: Direct Gemini API Key (for local/preview testing)
+          if (!data) {
+            const apiKey = getApiKey();
+            if (!apiKey) {
+              clearInterval(tick);
+              loadWrap.classList.add('hidden');
+              document.getElementById('inpApiKey').value = '';
+              document.getElementById('apiKeyModal').classList.remove('hidden');
+              showToast('Chế độ xem thử cần nhập Gemini API Key (trên Vercel sẽ dùng Key chung của máy chủ).');
+              return;
+            }
+            const prompt = isLK
+              ? `Trích xuất chính xác 100% số liệu từ ảnh chụp màn hình app BI (LŨY KẾ). Bỏ qua watermark. Trả về JSON: {"dateStr":"DD/MM/YYYY","timeStr":"HH:MM","elapsedDays":null,"totalDays":null,"lkMonth":null,"dkMonth":null,"targetMonth":null,"htMonthPct":null,"tlpvtcMonth":null,"traChamLk":null,"programs":[{"name":"","unit":"DT","actual":0,"target":0,"htProjPct":0}]}`
+              : `Trích xuất chính xác 100% số liệu từ ảnh chụp màn hình app BI (REALTIME). Bỏ qua watermark. Trả về JSON: {"dateStr":"DD/MM/YYYY","timeStr":"HH:MM","timeProgressPct":null,"dtToday":null,"dkToday":null,"targetToday":null,"htTodayPct":null,"ssgToday":null,"tlpvtcToday":null,"traChamToday":null,"programs":[{"name":"","unit":"DT","actual":0,"target":0,"htPct":0}]}`;
+
+            const parts = [{ text: prompt }, ...imagesB64.map(b64 => ({ inline_data: { mime_type: 'image/jpeg', data: b64 } }))];
+            let mdl = 'gemini-3.5-flash-lite';
+            async function callG(m) {
+              const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } })
+              });
+              return { r, j: await r.json() };
+            }
+            let { r, j } = await callG(mdl);
+            if (!r.ok && /no longer available|not found|deprecated/i.test(j?.error?.message || '')) {
+              mdl = await resolveFlashModel(apiKey);
+              ({ r, j } = await callG(mdl));
+            }
+            if (!r.ok) throw new Error(j?.error?.message || `HTTP ${r.status}`);
+            const raw = (j?.candidates?.[0]?.content?.parts?.[0]?.text || '{}').replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+            data = JSON.parse(raw);
+          }
+
+          // Apply data cleanly
+          if (data.dateStr) st.dateStr = data.dateStr;
+          if (data.timeStr) st.timeStr = data.timeStr;
+          let revHit = 0;
+          if (isLK) {
+            if (typeof data.elapsedDays === 'number') st.elapsedDays = data.elapsedDays;
+            if (typeof data.totalDays === 'number') st.totalDays = data.totalDays;
+            if (typeof data.lkMonth === 'number') { st.lkMonth = data.lkMonth; revHit++; }
+            if (typeof data.dkMonth === 'number') { st.dkMonth = data.dkMonth; revHit++; }
+            if (typeof data.targetMonth === 'number') { st.targetMonth = data.targetMonth; revHit++; }
+            if (typeof data.htMonthPct === 'number') st.htMonthPctOverride = data.htMonthPct; else if (revHit > 0) st.htMonthPctOverride = null;
+            if (typeof data.tlpvtcMonth === 'number') st.tlpvtcMonth = data.tlpvtcMonth;
+            if (data.traChamLk !== undefined) st.traChamLk = typeof data.traChamLk === 'number' ? data.traChamLk : null;
+          } else {
+            if (typeof data.timeProgressPct === 'number') st.timeProgressPct = data.timeProgressPct;
+            if (typeof data.dtToday === 'number') { st.dtToday = data.dtToday; revHit++; }
+            if (typeof data.dkToday === 'number') { st.dkToday = data.dkToday; revHit++; }
+            if (typeof data.targetToday === 'number') { st.targetToday = data.targetToday; revHit++; }
+            if (typeof data.htTodayPct === 'number') st.htTodayPctOverride = data.htTodayPct; else if (revHit > 0) st.htTodayPctOverride = null;
+            if (typeof data.ssgToday === 'number') { st.ssgToday = data.ssgToday; revHit++; }
+            if (typeof data.tlpvtcToday === 'number') st.tlpvtcToday = data.tlpvtcToday;
+            if (data.traChamToday !== undefined) st.traChamToday = typeof data.traChamToday === 'number' ? data.traChamToday : null;
+          }
+
+          let progHit = 0;
+          if (Array.isArray(data.programs) && data.programs.length > 0) {
+            setCurrentPrograms(data.programs.map((p, idx) => ({
+              id: 'ai_' + Date.now() + '_' + idx,
+              name: String(p.name || 'Ngành hàng').trim(),
+              unit: String(p.unit || 'DT').toUpperCase() === 'SL' ? 'SL' : 'DT',
+              actual: Number(p.actual) || 0,
+              target: Number(p.target) || 0,
+              ...(isLK ? { htProjPct: Number(p.htProjPct) || 0 } : { htPct: Number(p.htPct) || 0 })
+            })));
+            progHit = data.programs.length;
+          }
+
+          bar.style.width = '100%';
+          clearInterval(tick);
+          saveStoreData();
+          syncAppUI();
+          renderPreview();
+          setTimeout(() => loadWrap.classList.add('hidden'), 350);
+          showToast(`Kho ${st.code}: AI đã cập nhật ${revHit > 0 ? 'Doanh thu' : ''}${revHit > 0 && progHit > 0 ? ' + ' : ''}${progHit > 0 ? progHit + ' ngành Thi đua' : ''}!`);
+        } catch (err) {
+          clearInterval(tick);
+          loadWrap.classList.add('hidden');
+          errWrap.classList.remove('hidden');
+          document.getElementById('aiErrorText').textContent = err.message || String(err);
+        }
+      }
+
+      // =====================================================
+      // RENDER STORE PICKER & APP CHROME
+      // =====================================================
+      function renderStorePicker() {
+        const list = allowedStores();
+        document.getElementById('allowedStoreCount').textContent = String(list.length);
+        document.getElementById('storeFilterBar').classList.toggle('hidden', list.length <= 3);
+
+        // Channel filter pills
+        const channels = ['ALL', ...new Set(list.map(s => s.channel).filter(Boolean))];
+        document.getElementById('channelPills').innerHTML = channels.map(ch => `
+          <button type="button" data-ch="${ch}" class="ch-pill px-2.5 py-1 rounded-lg text-[11px] font-extrabold shrink-0 transition ${activeChannel === ch ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+            ${ch === 'ALL' ? `Tất cả (${list.length})` : ch}
+          </button>
+        `).join('');
+
+        document.querySelectorAll('.ch-pill').forEach(b => {
+          b.addEventListener('click', () => { activeChannel = b.dataset.ch; renderStorePicker(); });
+        });
+
+        const q = searchQuery.trim().toLowerCase();
+        const filtered = list.filter(s => {
+          if (activeChannel !== 'ALL' && s.channel !== activeChannel) return false;
+          if (!q) return true;
+          return s.code.toLowerCase().includes(q) || s.name.toLowerCase().includes(q) || s.cluster.toLowerCase().includes(q);
+        });
+
+        const grid = document.getElementById('storeListGrid');
+        grid.innerHTML = filtered.map(s => {
+          const active = s.code === activeStoreCode;
+          return `
+            <button type="button" data-pick-store="${s.code}" class="pick-store-btn rounded-xl p-2 border-2 text-left transition flex items-center gap-2 ${active ? 'border-sky-600 bg-sky-50 text-sky-900 shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}">
+              <span class="px-2 py-1 rounded-lg text-[11px] font-black shrink-0 ${active ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-700'}">${s.code}</span>
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-extrabold truncate">${s.name}</div>
+                <div class="text-[10px] text-slate-500 truncate">${s.cluster} · ${s.channel}</div>
+              </div>
+            </button>
+          `;
+        }).join('') || '<div class="col-span-2 text-center py-4 text-xs text-slate-400">Không tìm thấy kho phù hợp.</div>';
+
+        grid.querySelectorAll('.pick-store-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            activeStoreCode = btn.dataset.pickStore;
+            syncAppUI();
+            renderPreview();
+          });
+        });
+      }
+
+      function syncAppUI() {
+        const list = allowedStores();
+        if (!list.some(s => s.code === activeStoreCode) && list.length) {
+          activeStoreCode = list[0].code;
+        }
+        const st = currentStore();
+        const isLuyKe = activeModule === 'luyke';
+        const modLabel = isLuyKe ? 'Lũy kế' : 'Realtime';
+        const isDMX = /^(ĐM|DM)/i.test(st.channel);
+
+        document.getElementById('appHeader').className = `${isDMX ? 'brand-teal' : 'brand-blue'} text-white sticky top-0 z-30 shadow-md transition-colors`;
+        document.getElementById('headerStoreBadge').textContent = `KHO ${st.code}`;
+        document.getElementById('headerUserBadge').textContent = currentUser ? currentUser.name : '';
+        document.getElementById('headerMeta').textContent = `${st.name} · ${st.dateStr} · ${st.timeStr}`;
+        document.getElementById('selectedClusterBadge').textContent = `${st.cluster} · ${st.channel}`;
+
+        document.getElementById('btnOpenAdmin').classList.toggle('hidden', !currentUser || currentUser.role !== 'admin');
+        const hasKey = !!getApiKey();
+        document.getElementById('apiDot').className = `w-2 h-2 rounded-full shrink-0 ${hasKey ? 'bg-emerald-300' : 'bg-amber-300'}`;
+
+        document.querySelectorAll('.module-tab-btn').forEach(btn => {
+          const active = btn.dataset.module === activeModule;
+          btn.className = active
+            ? 'module-tab-btn tap-btn rounded-lg py-2 px-2 text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 bg-white text-sky-700 shadow-sm transition'
+            : 'module-tab-btn tap-btn rounded-lg py-2 px-2 text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 text-slate-600 transition';
+        });
+
+        document.getElementById('uploadSectionTitle').textContent = `Gửi 2 ảnh ${modLabel} & Thi đua — Kho ${st.code}`;
+        document.getElementById('uploadLockBadge').textContent = `AI Vision · ${st.code}`;
+        document.getElementById('uploadCtaTitle').textContent = `Chạm chọn 2 ảnh ${modLabel} + Thi đua (Kho ${st.code})`;
+        document.getElementById('previewTitle').textContent = `Bảng ${modLabel} + Thi đua — Kho ${st.code}`;
+        document.getElementById('btnDownloadLabel').textContent = `Tải ảnh 4K — ${modLabel} ${st.code}`;
+        document.getElementById('btnDownload4K').className = `tap-btn flex-1 py-2.5 px-4 rounded-xl ${isDMX ? 'brand-teal' : 'brand-blue'} hover:brightness-105 text-white text-sm sm:text-base font-extrabold flex items-center justify-center gap-2 shadow-md transition`;
+
+        document.getElementById('editorTitle').textContent = `Sửa ${modLabel} — Kho ${st.code}`;
+        document.getElementById('fieldsLuyKe').classList.toggle('hidden', !isLuyKe);
+        document.getElementById('fieldsRealtime').classList.toggle('hidden', isLuyKe);
+
+        document.getElementById('inpDate').value = st.dateStr;
+        document.getElementById('inpTime').value = st.timeStr;
+        document.getElementById('inpTimeProgress').value = st.timeProgressPct;
+        document.getElementById('inpElapsedDays').value = st.elapsedDays;
+        document.getElementById('inpTotalDays').value = st.totalDays;
+        document.getElementById('edTargetMonth').value = st.targetMonth;
+        document.getElementById('edLkMonth').value = st.lkMonth;
+        document.getElementById('edDkMonth').value = st.dkMonth;
+        document.getElementById('edTlpvtcMonth').value = st.tlpvtcMonth ?? 0;
+        document.getElementById('edDtToday').value = st.dtToday;
+        document.getElementById('edDkToday').value = st.dkToday ?? 0;
+        document.getElementById('edTargetToday').value = st.targetToday;
+        document.getElementById('edSsgToday').value = st.ssgToday;
+        document.getElementById('edTlpvtcToday').value = st.tlpvtcToday ?? 0;
+
+        renderStorePicker();
+        renderProgramEditor();
+        renderThumbs();
+      }
+
+      function renderProgramEditor() {
+        const progs = currentPrograms();
+        const isLK = activeModule === 'luyke';
+        const list = document.getElementById('programEditorList');
+        if (!progs.length) {
+          list.innerHTML = `<div class="text-xs text-slate-500 text-center py-3 bg-slate-50 rounded-xl border border-dashed border-slate-300">Chưa có ngành hàng. Gửi ảnh cho AI đọc hoặc bấm "+ Thêm ngành".</div>`;
+          return;
+        }
+        list.innerHTML = progs.map((p, idx) => `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 space-y-1.5" data-prog-idx="${idx}">
+            <div class="flex items-center gap-1.5">
+              <input type="text" data-field="name" value="${p.name.replace(/"/g, '&quot;')}" class="prog-input flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold" />
+              <select data-field="unit" class="prog-input rounded-lg border border-slate-300 bg-white px-1.5 py-1 text-xs font-extrabold">
+                <option value="DT" ${p.unit === 'DT' ? 'selected' : ''}>DT</option>
+                <option value="SL" ${p.unit === 'SL' ? 'selected' : ''}>SL</option>
+              </select>
+              <button type="button" data-del-idx="${idx}" class="prog-del-btn w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <input type="number" step="0.01" data-field="actual" value="${p.actual}" placeholder="Thực hiện" class="prog-input rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-emerald-700" />
+              <input type="number" step="0.01" data-field="target" value="${p.target}" placeholder="Target" class="prog-input rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold" />
+              <input type="number" step="0.1" data-field="${isLK ? 'htProjPct' : 'htPct'}" value="${isLK ? (p.htProjPct ?? 0) : (p.htPct ?? 0)}" placeholder="% HT" class="prog-input rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-sky-700" />
+            </div>
+          </div>
+        `).join('');
+        if (window.lucide) lucide.createIcons();
+
+        list.querySelectorAll('.prog-input').forEach(inp => {
+          inp.addEventListener('input', (e) => {
+            const idx = Number(e.target.closest('[data-prog-idx]').dataset.progIdx);
+            const f = e.target.dataset.field;
+            if (f === 'name' || f === 'unit') progs[idx][f] = e.target.value;
+            else progs[idx][f] = parseFloat(e.target.value) || 0;
+            saveStoreData();
+            renderPreview();
+          });
+        });
+        list.querySelectorAll('.prog-del-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            progs.splice(Number(btn.dataset.delIdx), 1);
+            saveStoreData();
+            renderProgramEditor();
+            renderPreview();
+          });
+        });
+      }
+
+      function renderThumbs() {
+        const imgs = imageBuckets[bucketKey()] || [];
+        const wrap = document.getElementById('uploadedThumbsWrap');
+        const c = document.getElementById('uploadedThumbs');
+        if (!imgs.length) { wrap.classList.add('hidden'); c.innerHTML = ''; return; }
+        wrap.classList.remove('hidden');
+        document.getElementById('thumbsLabel').textContent = `Ảnh Kho ${activeStoreCode} (${imgs.length} ảnh)`;
+        c.innerHTML = imgs.map((img, i) => `
+          <button type="button" data-ti="${i}" class="ti-btn relative shrink-0 w-14 h-18 rounded-xl overflow-hidden border-2 border-sky-300">
+            <img src="${img.url}" alt="${img.name}" class="w-full h-full object-cover" />
+          </button>
+        `).join('');
+        c.querySelectorAll('.ti-btn').forEach(b => {
+          b.addEventListener('click', () => {
+            const it = imgs[Number(b.dataset.ti)];
+            if (it) openImageModal(it.url, `Ảnh gốc — Kho ${activeStoreCode}`, false);
+          });
+        });
+      }
+
+      function openImageModal(src, title, isExport) {
+        document.getElementById('modalTitle').textContent = title;
+        document.getElementById('modalImg').src = src;
+        document.getElementById('modalFooter').classList.toggle('hidden', !isExport);
+        document.getElementById('imageModal').classList.remove('hidden');
+      }
+
+      // =====================================================
+      // LIVE PREVIEW
+      // =====================================================
+      function renderPreview() {
+        const m = calcStoreMetrics(currentStore());
+        const isDMX = /^(ĐM|DM)/i.test(m.channel);
+        const hCls = isDMX ? 'brand-teal' : 'brand-blue';
+        const bBg = isDMX ? '#0F766E' : '#005A9C';
+        const tpStr = fmtPct1(m.tp);
+
+        if (activeModule === 'luyke') {
+          const dkBg = m.htDkPct >= 100 ? '#27AE60' : (m.htDkPct >= 80 ? '#D9822B' : '#DC2626');
+          const dkFg = m.htDkPct >= 100 ? '#15803D' : (m.htDkPct >= 80 ? '#B45309' : '#B91C1C');
+          const rowsHtml = m.lkRows.map((r, idx) => {
+            const dotCol = r.htProjPct >= 100 ? '#16A34A' : (r.htProjPct >= 80 ? '#D9822B' : '#DC2626');
+            const pCls = r.htProjPct >= 100 ? 'bg-[#16A34A]' : (r.htProjPct >= 80 ? 'bg-[#D9822B]' : 'bg-[#DC2626]');
+            return `
+              <tr class="${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'} border-t border-slate-200">
+                <td class="py-2 px-1.5 text-center text-[11px] text-slate-500">${idx + 1}</td>
+                <td class="py-2 px-2 text-left"><div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full shrink-0" style="background:${dotCol}"></span><span class="text-xs font-bold text-slate-900">${r.name}</span><span class="text-[9px] font-extrabold px-1 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-600">${r.unit}</span></div></td>
+                <td class="py-2 px-1.5 text-center text-xs font-extrabold text-emerald-700">${fmtVi(r.actual, r.unit === 'SL' ? 0 : 2, 1000)}</td>
+                <td class="py-2 px-1.5 text-center text-xs font-bold">${fmtVi(r.target, r.unit === 'SL' ? 0 : 2, 1000)}</td>
+                <td class="py-2 px-1.5 text-center"><span class="${pCls} text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full">${fmtPct1(r.htProjPct)}</span></td>
+                <td class="py-2 px-1.5 text-center text-xs font-extrabold ${r.htProjPct >= 100 ? 'text-emerald-600' : 'text-rose-600'}">${r.htProjPct >= 100 ? 'Đạt' : fmtVi(r.remMonth, 1, 100)}</td>
+              </tr>`;
+          }).join('');
+
+          document.getElementById('boardPreview').innerHTML = `
+            <div class="${hCls} text-white text-center px-3 py-3.5">
+              <h3 class="text-sm sm:text-base font-black">DOANH THU LŨY KẾ &amp; THI ĐUA — ${m.code} - ${m.name}</h3>
+              <p class="text-[11px] text-sky-100 font-semibold mt-1">${m.dateStr} · Lũy kế ${m.elapsed}/${m.total} ngày (còn ${m.remDays} ngày)</p>
+            </div>
+            <div class="p-2.5 sm:p-3.5 space-y-3">
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                <div class="rounded-xl p-2 text-center text-white" style="background:#17A2B8"><div class="text-[10px] font-extrabold uppercase mb-1">TARGET THÁNG</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:#0E7490">${fmtVi(m.targetMonth, 0)}</div><div class="text-[10px] mt-1">triệu đồng</div></div>
+                <div class="rounded-xl p-2 text-center text-white" style="background:#F5A623"><div class="text-[10px] font-extrabold uppercase mb-1">LŨY KẾ QĐ</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:#D97706">${fmtVi(m.lkMonth, 0)}</div><div class="text-[10px] mt-1">${m.elapsed}/${m.total} ngày</div></div>
+                <div class="rounded-xl p-2 text-center text-white" style="background:${dkBg}"><div class="text-[10px] font-extrabold uppercase mb-1">% HT DỰ KIẾN</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:${dkFg}">${fmtPct1(m.htDkPct)}</div><div class="text-[10px] mt-1">DK ${fmtVi(m.dkMonth, 0)}</div></div>
+                <div class="rounded-xl p-2 text-center text-white" style="background:#27AE60"><div class="text-[10px] font-extrabold uppercase mb-1">NGÀNH ĐẠT</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:#15803D">${m.achievedMonthCount}/${m.totalLkPrograms}</div><div class="text-[10px] mt-1">≈ ${fmtVi(m.conLaiMoiNgay, 1, 100)} tr/ng</div></div>
+                <div class="col-span-2 sm:col-span-1 rounded-xl p-2 text-center text-white" style="background:#E83E8C"><div class="text-[10px] font-extrabold uppercase mb-1">TLPVTC LK</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:#BE185D">${m.tlpvtcMonth > 0 ? fmtPct1(m.tlpvtcMonth) : '—'}</div><div class="text-[10px] mt-1">Trả chậm: ${m.traChamLk !== null ? fmtPct1(m.traChamLk) : '—'}</div></div>
+              </div>
+              <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                <div class="text-white text-xs font-extrabold px-3 py-2" style="background:${bBg}">NGÀNH HÀNG THI ĐUA LŨY KẾ — ST ${m.code}</div>
+                <div class="overflow-x-auto"><table class="w-full border-collapse"><thead><tr class="bg-[#EBF3FA] text-[#0F2942] text-[10px] font-extrabold"><th class="py-2 px-1.5">STT</th><th class="py-2 px-2 text-left">CHƯƠNG TRÌNH</th><th class="py-2 px-1.5">THỰC HIỆN</th><th class="py-2 px-1.5">TARGET</th><th class="py-2 px-1.5">% HT DK</th><th class="py-2 px-1.5">CÒN LẠI</th></tr></thead><tbody>${rowsHtml || '<tr><td colspan="6" class="py-5 text-center text-xs text-slate-400">Gửi 2 ảnh Lũy kế + Thi đua của kho này để AI điền tự động.</td></tr>'}</tbody></table></div>
+              </div>
+            </div>`;
+        } else {
+          const htBg = m.onPace ? '#27AE60' : '#F26C4F';
+          const htFg = m.onPace ? '#15803D' : '#D9534F';
+          const htSub = m.diffToday >= 0 ? `Vượt ${fmtVi(m.diffToday, 1, 100)} tr` : `Thiếu ${fmtVi(Math.abs(m.diffToday), 0)} tr`;
+          const rowsHtml = m.rtRows.map((r, idx) => {
+            const dotCol = r.onPace ? '#16A34A' : (r.nearGoal ? '#D9822B' : '#DC2626');
+            const barCol = r.onPace ? '#10B981' : (r.nearGoal ? '#D9822B' : '#DC2626');
+            const pCls = r.onPace ? 'bg-[#16A34A]' : (r.nearGoal ? 'bg-[#D9822B]' : 'bg-[#DC2626]');
+            const barW = Math.min(100, Math.max(r.htPct > 0 ? 4 : 0, r.htPct));
+            const remHtml = (r.target === 0 && r.actual === 0) ? '<span class="text-slate-400">—</span>' : (r.remToday <= 0 ? `<span class="text-emerald-600 font-extrabold">Vượt ${fmtVi(Math.abs(r.remToday), 2, 100)}</span>` : `<span class="text-rose-600 font-extrabold">${fmtVi(r.remToday, 2, 100)}</span>`);
+            return `
+              <tr class="${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'} border-t border-slate-200">
+                <td class="py-2 px-1.5 text-center text-[11px] text-slate-500">${idx + 1}</td>
+                <td class="py-2 px-2 text-left"><div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full shrink-0" style="background:${dotCol}"></span><span class="text-xs font-bold text-slate-900">${r.name}</span><span class="text-[9px] font-extrabold px-1 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-600">${r.unit}</span></div></td>
+                <td class="py-2 px-1.5 text-center text-xs font-extrabold ${r.actual > 0 ? 'text-slate-900' : 'text-slate-400'}">${fmtVi(r.actual, r.unit === 'SL' ? 0 : 2, 1000)}</td>
+                <td class="py-2 px-1.5 text-center text-xs font-bold">${fmtVi(r.target, r.unit === 'SL' ? 0 : 2, 1000)}</td>
+                <td class="py-2 px-1.5 min-w-[120px]"><div class="flex items-center gap-1.5"><div class="flex-1 h-2 bg-slate-200 rounded-full relative"><div class="h-full rounded-full" style="width:${barW.toFixed(1)}%;background:${barCol}"></div><div class="absolute -top-1 -bottom-1 w-[2px] bg-slate-900" style="left:${Math.min(99, m.tp).toFixed(1)}%"></div></div><span class="${pCls} text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full shrink-0">${fmtPct1(r.htPct)}</span></div></td>
+                <td class="py-2 px-1.5 text-center text-[11px] whitespace-nowrap">${remHtml}</td>
+              </tr>`;
+          }).join('');
+
+          document.getElementById('boardPreview').innerHTML = `
+            <div class="${hCls} text-white text-center px-3 py-3.5">
+              <h3 class="text-sm sm:text-base font-black">REALTIME DOANH THU HÔM NAY — ${m.code} - ${m.name}</h3>
+              <p class="text-[11px] text-sky-100 font-semibold mt-1">${m.dateStr} · Cập nhật ${m.timeStr} · Tiến độ giờ bán ${tpStr}</p>
+            </div>
+            <div class="p-2.5 sm:p-3.5 space-y-3">
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                <div class="rounded-xl p-2 text-center text-white" style="background:#F5A623"><div class="text-[10px] font-extrabold uppercase mb-1">DT QĐ HÔM NAY</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:#D97706">${fmtVi(m.dtToday, 0)}</div><div class="text-[10px] mt-1">SSG ${fmtSignedPct(m.ssgToday)}</div></div>
+                <div class="rounded-xl p-2 text-center text-white" style="background:#17A2B8"><div class="text-[10px] font-extrabold uppercase mb-1">TARGET NGÀY</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:#0E7490">${fmtVi(m.targetToday, 0)}</div><div class="text-[10px] mt-1">DK ngày ${fmtVi(m.dkToday, 0)}</div></div>
+                <div class="rounded-xl p-2 text-center text-white" style="background:${htBg}"><div class="text-[10px] font-extrabold uppercase mb-1">% HT NGÀY</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:${htFg}">${fmtPct1(m.htTodayPct)}</div><div class="text-[10px] mt-1">${htSub}</div></div>
+                <div class="rounded-xl p-2 text-center text-white" style="background:#27AE60"><div class="text-[10px] font-extrabold uppercase mb-1">NGÀNH ĐẠT</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:#15803D">${m.achievedTodayCount}/${m.totalRtPrograms}</div><div class="text-[10px] mt-1">${m.nearTodayCount} cận đích</div></div>
+                <div class="col-span-2 sm:col-span-1 rounded-xl p-2 text-center text-white" style="background:#E83E8C"><div class="text-[10px] font-extrabold uppercase mb-1">TLPVTC NGÀY</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:#BE185D">${m.tlpvtcToday > 0 ? fmtPct1(m.tlpvtcToday) : '—'}</div><div class="text-[10px] mt-1">Trả chậm: ${m.traChamToday !== null ? fmtPct1(m.traChamToday) : '—'}</div></div>
+              </div>
+              <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                <div class="text-white text-xs font-extrabold px-3 py-2" style="background:${bBg}">NGÀNH HÀNG THI ĐUA — ST ${m.code}</div>
+                <div class="overflow-x-auto"><table class="w-full border-collapse"><thead><tr class="bg-[#EBF3FA] text-[#0F2942] text-[10px] font-extrabold"><th class="py-2 px-1.5">STT</th><th class="py-2 px-2 text-left">CHƯƠNG TRÌNH</th><th class="py-2 px-1.5">THỰC HIỆN</th><th class="py-2 px-1.5">TARGET NGÀY</th><th class="py-2 px-1.5">% HT NGÀY</th><th class="py-2 px-1.5">CÒN LẠI / VƯỢT</th></tr></thead><tbody>${rowsHtml || '<tr><td colspan="6" class="py-5 text-center text-xs text-slate-400">Gửi 2 ảnh Realtime + Thi đua của kho này để AI điền tự động.</td></tr>'}</tbody></table></div>
+              </div>
+            </div>`;
+        }
+      }
+
+      // =====================================================
+      // TRUE 4K (3840px) CANVAS EXPORT
+      // =====================================================
+      function roundRect(ctx, x, y, w, h, r) {
+        const rad = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rad, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rad);
+        ctx.arcTo(x + w, y + h, x, y + h, rad);
+        ctx.arcTo(x, y + h, x, y, rad);
+        ctx.arcTo(x, y, x + w, y, rad);
+        ctx.closePath();
+      }
+      function drawPill(ctx, cx, cy, text, bgColor, minW = 190, h = 56, fs = 34) {
+        ctx.font = `800 ${fs}px Inter, -apple-system, sans-serif`;
+        const w = Math.max(minW, ctx.measureText(text).width + 52);
+        roundRect(ctx, cx - w / 2, cy - h / 2, w, h, h / 2);
+        ctx.fillStyle = bgColor; ctx.fill();
+        ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(text, cx, cy + 2);
+      }
+
+      function render4KCanvas() {
+        const W = 3840, padX = 64, tableW = W - padX * 2;
+        const FONT = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        const m = calcStoreMetrics(currentStore());
+        const isDMX = /^(ĐM|DM)/i.test(m.channel);
+        const isLuyKe = activeModule === 'luyke';
+        const rows = isLuyKe ? m.lkRows : m.rtRows;
+        const tpStr = fmtPct1(m.tp);
+
+        const headerH = 260, kpiH = 310, legendH = 74, rowH = 114, footerH = 120;
+        const tableH = 92 + 96 + Math.max(1, rows.length) * rowH;
+        const H = headerH + 56 + kpiH + 40 + legendH + 30 + tableH + 48 + footerH + 64;
+
+        const canvas = document.getElementById('exportCanvas');
+        canvas.width = W; canvas.height = H;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#F4F7FA'; ctx.fillRect(0, 0, W, H);
+        const grad = ctx.createLinearGradient(0, 0, W, headerH);
+        if (isDMX) { grad.addColorStop(0, '#0F766E'); grad.addColorStop(0.55, '#0D9488'); grad.addColorStop(1, '#0E7490'); }
+        else { grad.addColorStop(0, '#0072BC'); grad.addColorStop(0.55, '#0095E8'); grad.addColorStop(1, '#0077C8'); }
+        ctx.fillStyle = grad; ctx.fillRect(0, 0, W, headerH);
+
+        ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = `800 72px ${FONT}`;
+        ctx.fillText(isLuyKe ? `DOANH THU LŨY KẾ & THI ĐUA — ${m.code} - ${m.name}` : `REALTIME DOANH THU HÔM NAY — ${m.code} - ${m.name}`, W / 2, 102);
+        ctx.fillStyle = '#E0F2FE'; ctx.font = `600 46px ${FONT}`;
+        ctx.fillText(isLuyKe ? `${m.dateStr}  ·  Lũy kế ${m.elapsed}/${m.total} ngày  ·  Còn ${m.remDays} ngày` : `${m.dateStr}  ·  Cập nhật đến ${m.timeStr}  ·  Tiến độ giờ bán ${tpStr}`, W / 2, 188);
+
+        let curY = headerH + 56;
+        const kpis = isLuyKe
+          ? [
+              { title: 'TARGET THÁNG QĐ', value: fmtVi(m.targetMonth, 0), sub: 'triệu đồng', bg: '#17A2B8', fg: '#0E7490' },
+              { title: 'LŨY KẾ THÁNG QĐ', value: fmtVi(m.lkMonth, 0), sub: `tính ${m.elapsed}/${m.total} ngày`, bg: '#F5A623', fg: '#D97706' },
+              { title: '% HT DỰ KIẾN', value: fmtPct1(m.htDkPct), sub: `DK ${fmtVi(m.dkMonth, 0)} · còn ${fmtVi(m.conLaiThang, 0)} tr`, bg: m.htDkPct >= 100 ? '#27AE60' : (m.htDkPct >= 80 ? '#D9822B' : '#DC2626'), fg: m.htDkPct >= 100 ? '#15803D' : '#B91C1C' },
+              { title: 'NGÀNH ĐẠT ≥ 100%', value: `${m.achievedMonthCount} / ${m.totalLkPrograms}`, sub: `≈ ${fmtVi(m.conLaiMoiNgay, 1, 100)} tr/ngày`, bg: '#27AE60', fg: '#15803D' },
+              { title: 'TLPVTC LŨY KẾ', value: m.tlpvtcMonth > 0 ? fmtPct1(m.tlpvtcMonth) : '—', sub: `Trả chậm: ${m.traChamLk !== null ? fmtPct1(m.traChamLk) : '—'}`, bg: '#E83E8C', fg: '#BE185D' }
+            ]
+          : [
+              { title: 'DT QUY ĐỔI HÔM NAY', value: fmtVi(m.dtToday, 0), sub: `SSG hôm nay ${fmtSignedPct(m.ssgToday)}`, bg: '#F5A623', fg: '#D97706' },
+              { title: 'TARGET NGÀY', value: fmtVi(m.targetToday, 0), sub: `DT dự kiến ngày ${fmtVi(m.dkToday, 0)}`, bg: '#17A2B8', fg: '#0E7490' },
+              { title: '% HT TARGET NGÀY', value: fmtPct1(m.htTodayPct), sub: m.diffToday >= 0 ? `Vượt ${fmtVi(m.diffToday, 1, 100)} triệu` : `Còn thiếu ${fmtVi(Math.abs(m.diffToday), 0)} triệu`, bg: m.onPace ? '#27AE60' : '#F26C4F', fg: m.onPace ? '#15803D' : '#D9534F' },
+              { title: 'NGÀNH HÀNG ĐẠT', value: `${m.achievedTodayCount} / ${m.totalRtPrograms}`, sub: `${m.nearTodayCount} cận đích · ${m.missTodayCount} chưa đạt`, bg: '#27AE60', fg: '#15803D' },
+              { title: 'TLPVTC HÔM NAY', value: m.tlpvtcToday > 0 ? fmtPct1(m.tlpvtcToday) : '—', sub: `Trả chậm: ${m.traChamToday !== null ? fmtPct1(m.traChamToday) : '—'}`, bg: '#E83E8C', fg: '#BE185D' }
+            ];
+
+        const gap = 40, cardW = (tableW - gap * 4) / 5;
+        kpis.forEach((k, idx) => {
+          const x = padX + idx * (cardW + gap);
+          roundRect(ctx, x, curY, cardW, kpiH, 32); ctx.fillStyle = k.bg; ctx.fill();
+          ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.font = `700 32px ${FONT}`; ctx.fillText(k.title, x + cardW / 2, curY + 46);
+          roundRect(ctx, x + 36, curY + 84, cardW - 72, 138, 24); ctx.fillStyle = '#FFFFFF'; ctx.fill();
+          ctx.fillStyle = k.fg; ctx.font = `800 82px ${FONT}`; ctx.fillText(k.value, x + cardW / 2, curY + 155);
+          ctx.fillStyle = '#FFFFFF'; ctx.font = `600 32px ${FONT}`; ctx.fillText(k.sub, x + cardW / 2, curY + 266);
+        });
+
+        curY += kpiH + 40;
+        let lx = padX + 12; const ly = curY + legendH / 2;
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = `600 34px ${FONT}`;
+        [{ c: '#16A34A', t: isLuyKe ? 'Đạt ≥ 100%' : `Đạt (≥ ${tpStr})` }, { c: '#D9822B', t: 'Cận đích (80%–<100%)' }, { c: '#DC2626', t: 'Dưới 80%' }].forEach(it => {
+          ctx.beginPath(); ctx.arc(lx + 14, ly, 14, 0, Math.PI * 2); ctx.fillStyle = it.c; ctx.fill();
+          ctx.fillStyle = '#334155'; ctx.fillText(it.t, lx + 42, ly + 1);
+          lx += 42 + ctx.measureText(it.t).width + 64;
+        });
+
+        curY += legendH + 30;
+        ctx.save();
+        roundRect(ctx, padX, curY, tableW, tableH, 28); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.clip();
+        ctx.fillStyle = isDMX ? '#0F766E' : '#005A9C'; ctx.fillRect(padX, curY, tableW, 92);
+        ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'left'; ctx.font = `800 46px ${FONT}`;
+        ctx.fillText(`NGÀNH HÀNG THI ĐUA ST ${m.code} - ${m.name}`, padX + 48, curY + 48);
+
+        const thY = curY + 92;
+        ctx.fillStyle = '#EBF3FA'; ctx.fillRect(padX, thY, tableW, 96);
+        const bodyY = thY + 96;
+
+        if (isLuyKe) {
+          const cols = [130, 1280, 480, 480, 520, 822];
+          const hdrs = ['STT', 'CHƯƠNG TRÌNH', 'THỰC HIỆN', 'TARGET THÁNG', '% HT DỰ KIẾN', 'CÒN LẠI THÁNG'];
+          let hx = padX;
+          hdrs.forEach((h, i) => { ctx.fillStyle = '#0F2942'; ctx.font = `800 32px ${FONT}`; ctx.textAlign = i === 1 ? 'left' : 'center'; ctx.fillText(h, i === 1 ? hx + 36 : hx + cols[i] / 2, thY + 48); hx += cols[i]; });
+          rows.forEach((r, idx) => {
+            const ry = bodyY + idx * rowH, cy = ry + rowH / 2;
+            ctx.fillStyle = idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC'; ctx.fillRect(padX, ry, tableW, rowH);
+            let x = padX;
+            ctx.textAlign = 'center'; ctx.fillStyle = '#475569'; ctx.font = `600 38px ${FONT}`; ctx.fillText(String(idx + 1), x + cols[0] / 2, cy); x += cols[0];
+            const dc = r.htProjPct >= 100 ? '#16A34A' : (r.htProjPct >= 80 ? '#D9822B' : '#DC2626');
+            ctx.beginPath(); ctx.arc(x + 30, cy, 12, 0, Math.PI * 2); ctx.fillStyle = dc; ctx.fill();
+            ctx.textAlign = 'left'; ctx.fillStyle = '#0F172A'; ctx.font = `700 40px ${FONT}`; ctx.fillText(`${r.name} [${r.unit}]`, x + 58, cy); x += cols[1];
+            ctx.textAlign = 'center'; ctx.fillStyle = '#15803D'; ctx.font = `800 42px ${FONT}`; ctx.fillText(fmtVi(r.actual, r.unit === 'SL' ? 0 : 2, 1000), x + cols[2] / 2, cy); x += cols[2];
+            ctx.fillStyle = '#0F172A'; ctx.fillText(fmtVi(r.target, r.unit === 'SL' ? 0 : 2, 1000), x + cols[3] / 2, cy); x += cols[3];
+            drawPill(ctx, x + cols[4] / 2, cy, fmtPct1(r.htProjPct), dc, 196, 54, 34); x += cols[4];
+            ctx.fillStyle = r.htProjPct >= 100 ? '#16A34A' : '#DC2626'; ctx.font = `800 42px ${FONT}`;
+            ctx.fillText(r.htProjPct >= 100 ? 'Đạt' : `${fmtVi(r.remMonth, 1, 100)} (≈${fmtVi(r.remPerDay, 1, 100)}/ng)`, x + cols[5] / 2, cy);
+          });
+        } else {
+          const cols = [130, 1180, 390, 390, 1042, 580];
+          const hdrs = ['STT', 'CHƯƠNG TRÌNH', 'THỰC HIỆN', 'TARGET NGÀY', `% HT NGÀY (${m.timeStr})`, 'CÒN LẠI / VƯỢT'];
+          let hx = padX;
+          hdrs.forEach((h, i) => { ctx.fillStyle = '#0F2942'; ctx.font = `800 32px ${FONT}`; ctx.textAlign = i === 1 ? 'left' : 'center'; ctx.fillText(h, i === 1 ? hx + 36 : hx + cols[i] / 2, thY + 48); hx += cols[i]; });
+          rows.forEach((r, idx) => {
+            const ry = bodyY + idx * rowH, cy = ry + rowH / 2;
+            ctx.fillStyle = idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC'; ctx.fillRect(padX, ry, tableW, rowH);
+            let x = padX;
+            ctx.textAlign = 'center'; ctx.fillStyle = '#475569'; ctx.font = `600 38px ${FONT}`; ctx.fillText(String(idx + 1), x + cols[0] / 2, cy); x += cols[0];
+            const dc = r.onPace ? '#16A34A' : (r.nearGoal ? '#D9822B' : '#DC2626');
+            ctx.beginPath(); ctx.arc(x + 30, cy, 12, 0, Math.PI * 2); ctx.fillStyle = dc; ctx.fill();
+            ctx.textAlign = 'left'; ctx.fillStyle = '#0F172A'; ctx.font = `700 40px ${FONT}`; ctx.fillText(`${r.name} [${r.unit}]`, x + 58, cy); x += cols[1];
+            ctx.textAlign = 'center'; ctx.fillStyle = r.actual > 0 ? '#0F172A' : '#94A3B8'; ctx.font = `800 42px ${FONT}`; ctx.fillText(fmtVi(r.actual, r.unit === 'SL' ? 0 : 2, 1000), x + cols[2] / 2, cy); x += cols[2];
+            ctx.fillStyle = '#334155'; ctx.fillText(fmtVi(r.target, r.unit === 'SL' ? 0 : 2, 1000), x + cols[3] / 2, cy); x += cols[3];
+            const bx = x + 36, bw = cols[4] - 290, bh = 34;
+            roundRect(ctx, bx, cy - bh / 2, bw, bh, bh / 2); ctx.fillStyle = '#E2E8F0'; ctx.fill();
+            const fp = Math.min(100, Math.max(r.htPct > 0 ? 3 : 0, r.htPct));
+            if (fp > 0) { roundRect(ctx, bx, cy - bh / 2, (bw * fp) / 100, bh, bh / 2); ctx.fillStyle = dc; ctx.fill(); }
+            ctx.fillStyle = '#0F172A'; ctx.fillRect(bx + (bw * Math.min(99.5, m.tp)) / 100 - 3, cy - bh / 2 - 10, 6, bh + 20);
+            drawPill(ctx, bx + bw + 124, cy, fmtPct1(r.htPct), dc, 196, 54, 34); x += cols[4];
+            ctx.fillStyle = (r.target === 0 && r.actual === 0) ? '#64748B' : (r.remToday <= 0 ? '#16A34A' : '#DC2626');
+            ctx.font = `800 42px ${FONT}`;
+            ctx.fillText((r.target === 0 && r.actual === 0) ? '—' : (r.remToday <= 0 ? `Vượt ${fmtVi(Math.abs(r.remToday), 2, 100)}` : fmtVi(r.remToday, 2, 100)), x + cols[5] / 2, cy);
+          });
+        }
+        ctx.restore();
+        roundRect(ctx, padX, curY, tableW, tableH, 28); ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 3; ctx.stroke();
+
+        curY += tableH + 48;
+        roundRect(ctx, padX, curY, tableW, footerH, 20); ctx.fillStyle = '#E2E8F0'; ctx.fill();
+        ctx.fillStyle = '#475569'; ctx.textAlign = 'left'; ctx.font = `500 31px ${FONT}`;
+        ctx.fillText(`Kho ${m.code} (${m.name}) · ${m.cluster} · Cập nhật ${m.dateStr} lúc ${m.timeStr} · Ảnh xuất chuẩn 4K (3840px).`, padX + 40, curY + 60);
+        return canvas;
+      }
+
+      function download4KImage() {
+        const canvas = render4KCanvas();
+        const st = currentStore();
+        lastExportFilename = `${activeModule}-kho-${st.code}-${(st.dateStr || 'today').replace(/\//g, '-')}-4K.png`;
+        lastExportDataUrl = canvas.toDataURL('image/png', 1.0);
+        const a = document.createElement('a');
+        a.download = lastExportFilename; a.href = lastExportDataUrl;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        showToast(`Đã tạo ảnh 4K Kho ${st.code} (${canvas.width}×${canvas.height}px)`);
+        if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
+          openImageModal(lastExportDataUrl, `Ảnh 4K — Kho ${st.code}`, true);
+        }
+      }
+
+      // =====================================================
+      // LOGIN & ADMIN HANDLERS
+      // =====================================================
+      function enterApp(user) {
+        currentUser = user;
+        saveAuth(user);
+        document.getElementById('loginView').classList.add('hidden');
+        document.getElementById('appView').classList.remove('hidden');
+        syncAppUI();
+        renderPreview();
+        if (window.lucide) lucide.createIcons();
+      }
+
+      async function doLogin(managerId) {
+        const code = String(managerId || '').trim();
+        const errEl = document.getElementById('loginErr');
+        errEl.classList.add('hidden');
+        if (!code) {
+          errEl.textContent = 'Vui lòng nhập mã số nhân viên quản lý (65228, 22000 hoặc 28343).';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        // Try Cloudflare Pages Function /api/login first when deployed
+        if (location.protocol.startsWith('http') && !location.hostname.includes('usercontent')) {
+          try {
+            const r = await fetch('/api/login', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ managerId: code })
+            });
+            if (r.ok) {
+              const j = await r.json();
+              if (j && j.session) {
+                const s = j.session;
+                enterApp({
+                  managerId: s.managerId,
+                  cluster: s.cluster,
+                  name: s.role === 'admin' ? 'Admin · 20 Cụm (29 kho)' : `${s.cluster} · NV ${s.managerId}`,
+                  role: s.role,
+                  stores: s.stores.map(x => typeof x === 'string' ? x : x.code)
+                });
+                return;
+              }
+            } else if (r.status === 401) {
+              errEl.textContent = 'Không tìm thấy mã nhân viên quản lý này trong danh sách 6 kho Tam Công Chúa.';
+              errEl.classList.remove('hidden');
+              return;
+            }
+          } catch (e) {}
+        }
+        const localSess = findLocalSession(code);
+        if (!localSess) {
+          errEl.textContent = 'Không tìm thấy mã NV quản lý này trong danh sách 6 kho Tam Công Chúa.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        enterApp(localSess);
+      }
+
+      document.getElementById('loginForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        doLogin(document.getElementById('loginManagerId').value);
+      });
+      document.getElementById('btnQuick65228').addEventListener('click', () => doLogin('65228'));
+      document.getElementById('btnQuick22000').addEventListener('click', () => doLogin('22000'));
+      document.getElementById('btnQuick28343').addEventListener('click', () => doLogin('28343'));
+
+      document.getElementById('btnLogout').addEventListener('click', () => {
+        currentUser = null;
+        saveAuth(null);
+        document.getElementById('appView').classList.add('hidden');
+        document.getElementById('loginView').classList.remove('hidden');
+      });
+
+      function renderAdminModal() {
+        const dir = buildClusterDirectory();
+        const box = document.getElementById('adminUserList');
+        box.innerHTML = dir.map(c => `
+          <div class="bg-white border border-slate-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs font-black text-sky-800">${c.cluster} <span class="text-slate-400 font-semibold">· Mã NV:</span> <span class="font-mono text-slate-900">${c.managerId}</span></div>
+              <div class="text-[11px] text-slate-500 mt-0.5">${c.stores.map(s => `${s.code} (${s.channel})`).join(' · ')}</div>
+            </div>
+            <button type="button" data-impersonate="${c.managerId}" class="imp-btn px-2.5 py-1.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-extrabold shrink-0">Vào cụm</button>
+          </div>
+        `).join('');
+        box.querySelectorAll('.imp-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.getElementById('adminModal').classList.add('hidden');
+            doLogin(btn.dataset.impersonate);
+          });
+        });
+      }
+
+      document.getElementById('btnOpenAdmin').addEventListener('click', () => {
+        renderAdminModal();
+        document.getElementById('adminModal').classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+      });
+      document.getElementById('btnCloseAdmin').addEventListener('click', () => document.getElementById('adminModal').classList.add('hidden'));
+      document.getElementById('btnCopyUsersJson').addEventListener('click', () => {
+        const txt = JSON.stringify(buildClusterDirectory().map(c => ({ managerId: c.managerId, cluster: c.cluster, stores: c.stores.map(s => s.code) })), null, 2);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(() => showToast('Đã sao chép danh sách 20 Cụm!'));
+        } else {
+          const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+          showToast('Đã sao chép danh sách 20 Cụm!');
+        }
+      });
+
+      // Other listeners
+      document.getElementById('inpStoreSearch').addEventListener('input', (e) => { searchQuery = e.target.value; renderStorePicker(); });
+      document.querySelectorAll('.module-tab-btn').forEach(b => b.addEventListener('click', () => { activeModule = b.dataset.module; syncAppUI(); renderPreview(); }));
+      document.getElementById('screenshotInput').addEventListener('change', (e) => {
+        if (!e.target.files || !e.target.files.length) return;
+        const files = Array.from(e.target.files);
+        e.target.value = '';
+        const k = bucketKey();
+        (imageBuckets[k] || []).forEach(i => URL.revokeObjectURL(i.url));
+        imageBuckets[k] = files.map(f => ({ name: f.name, url: URL.createObjectURL(f), file: f }));
+        renderThumbs();
+        analyzeImages(files);
+      });
+      document.getElementById('btnReRunAi').addEventListener('click', () => {
+        const imgs = imageBuckets[bucketKey()] || [];
+        if (imgs.length) analyzeImages(imgs.map(i => i.file));
+      });
+      document.getElementById('btnClearImages').addEventListener('click', () => {
+        const k = bucketKey();
+        (imageBuckets[k] || []).forEach(i => URL.revokeObjectURL(i.url));
+        imageBuckets[k] = [];
+        renderThumbs();
+      });
+
+      function toggleEditor() {
+        const hidden = document.getElementById('editorSection').classList.toggle('hidden');
+        document.getElementById('editorToggleLabel').textContent = hidden ? 'Chỉnh nhanh số liệu' : 'Ẩn bảng sửa số';
+      }
+      document.getElementById('btnToggleEditor').addEventListener('click', toggleEditor);
+      document.getElementById('btnBottomEdit').addEventListener('click', toggleEditor);
+      document.getElementById('btnAddProgram').addEventListener('click', () => {
+        currentPrograms().push({ id: 'p_' + Date.now(), name: 'Ngành mới', unit: 'DT', actual: 0, target: 10, htPct: 0, htProjPct: 0 });
+        saveStoreData(); renderProgramEditor(); renderPreview();
+      });
+      document.getElementById('btnDownload4K').addEventListener('click', download4KImage);
+      document.getElementById('btnApiKey').addEventListener('click', () => {
+        document.getElementById('inpApiKey').value = getApiKey();
+        document.getElementById('apiKeyModal').classList.remove('hidden');
+      });
+      document.getElementById('btnCloseApiModal').addEventListener('click', () => document.getElementById('apiKeyModal').classList.add('hidden'));
+      document.getElementById('btnSaveApi').addEventListener('click', () => {
+        setApiKey(document.getElementById('inpApiKey').value);
+        document.getElementById('apiKeyModal').classList.add('hidden');
+        syncAppUI();
+        showToast('Đã lưu Gemini API Key!');
+      });
+      document.getElementById('btnCloseModal').addEventListener('click', () => document.getElementById('imageModal').classList.add('hidden'));
+      document.getElementById('btnModalDownloadAgain').addEventListener('click', () => {
+        if (!lastExportDataUrl) return;
+        const a = document.createElement('a'); a.download = lastExportFilename; a.href = lastExportDataUrl;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      });
+
+      function bindF(id, key, isNum, clr) {
+        document.getElementById(id).addEventListener('input', (e) => {
+          const st = currentStore();
+          st[key] = isNum ? (parseFloat(e.target.value) || 0) : e.target.value;
+          if (clr) st[clr] = null;
+          saveStoreData(); renderPreview();
+        });
+      }
+      bindF('inpDate', 'dateStr', false);
+      bindF('inpTime', 'timeStr', false);
+      bindF('inpTimeProgress', 'timeProgressPct', true);
+      bindF('inpElapsedDays', 'elapsedDays', true);
+      bindF('inpTotalDays', 'totalDays', true);
+      bindF('edTargetMonth', 'targetMonth', true, 'htMonthPctOverride');
+      bindF('edLkMonth', 'lkMonth', true, 'htMonthPctOverride');
+      bindF('edDkMonth', 'dkMonth', true, 'htMonthPctOverride');
+      bindF('edTlpvtcMonth', 'tlpvtcMonth', true);
+      bindF('edDtToday', 'dtToday', true, 'htTodayPctOverride');
+      bindF('edDkToday', 'dkToday', true);
+      bindF('edTargetToday', 'targetToday', true, 'htTodayPctOverride');
+      bindF('edSsgToday', 'ssgToday', true);
+      bindF('edTlpvtcToday', 'tlpvtcToday', true);
+
+      if (currentUser) enterApp(currentUser);
+      if (window.lucide) lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>
