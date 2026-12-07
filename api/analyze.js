@@ -1,14 +1,25 @@
 import { findClusterByManager } from './_stores.js';
 
-async function resolveFlashModel(apiKey) {
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
-  const j = await r.json();
-  if (!r.ok || !Array.isArray(j.models)) return 'gemini-3.5-flash-lite';
-  const list = j.models
-    .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
-    .map(m => (m.name || '').replace(/^models\//, ''))
-    .filter(n => /gemini/i.test(n) && /flash/i.test(n));
-  return list.find(n => /3\.5-flash-lite/i.test(n)) || list.find(n => /flash-lite/i.test(n)) || list[0] || 'gemini-3.5-flash-lite';
+const DEFAULT_FALLBACK_MODELS = [
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash',
+  'gemini-2.0-flash-lite',
+  'gemini-1.5-flash'
+];
+
+async function discoverFlashModels(apiKey) {
+  try {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+    const j = await r.json();
+    if (!r.ok || !Array.isArray(j.models)) return [];
+    return j.models
+      .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+      .map(m => (m.name || '').replace(/^models\//, ''))
+      .filter(n => /gemini/i.test(n) && /flash/i.test(n) && !/thinking|audio|tts|image/i.test(n));
+  } catch {
+    return [];
+  }
 }
 
 export default async function handler(req, res) {
@@ -33,7 +44,7 @@ export default async function handler(req, res) {
 
   let prompt = '';
   if (mode === 'luyke') {
-    prompt = `Trích xuất chính xác 100% số liệu từ ảnh chụp màn hình app BI "Doanh thu hợp nhất" (chế độ LŨY KẾ). Bỏ qua chữ watermark chéo nền (mã nhân viên, họ tên chéo nền...). Trả về ĐÚNG 1 JSON object:
+    prompt = `Trích xuất chính xác 100% số liệu từ ảnh chụp màn hình app BI "Doanh thu hợp nhất" (chế độ LŨY KẾ). Bỏ qua chữ watermark chéo nền. Trả về ĐÚNG 1 JSON object:
 {"dateStr":"DD/MM/YYYY hoặc null","timeStr":"HH:MM hoặc null","elapsedDays":số nguyên hoặc null,"totalDays":số nguyên hoặc null,"lkMonth":số triệu hoặc null,"dkMonth":số triệu hoặc null,"targetMonth":số triệu hoặc null,"htMonthPct":số % hoặc null,"tlpvtcMonth":số % hoặc null,"traChamLk":số % hoặc null,"programs":[{"name":"tên tiếng Việt có dấu","unit":"DT hoặc SL","actual":số,"target":số,"htProjPct":số % dự kiến}]}
 Đọc đủ mọi dòng trong bảng CHƯƠNG TRÌNH.`;
   } else if (mode === 'staff') {
@@ -45,11 +56,12 @@ export default async function handler(req, res) {
 QUY TẮC BẮT BUỘC:
 1) LOẠI BỎ hoàn toàn dòng N/A, Chưa phân bổ, Khác, hoặc dòng Tổng siêu thị khỏi mảng staff.
 2) ${rosterHint} Hãy khớp đúng mã nhân viên và họ tên tiếng Việt có dấu theo danh sách trên.
-3) Nếu ảnh có bảng thi đua theo nhân viên, đọc đủ tất cả các ngành hàng thi đua của từng nhân viên (KHÔNG phân biệt chính/phụ).
+3) Đọc đủ: SL bán (slBan), DT quy đổi thực hiện (dtActual, đơn vị triệu), Target NV (dtTarget nếu có), DT trả chậm (dtTraCham, đơn vị triệu), % Trả chậm (traChamPct), TLPVTC (tlpvtcPct).
+4) Nếu ảnh có bảng thi đua theo nhân viên, đọc đủ tất cả các ngành hàng thi đua của từng nhân viên (KHÔNG phân biệt chính/phụ).
 Trả về ĐÚNG 1 JSON object:
-{"dateStr":"DD/MM/YYYY hoặc null","timeStr":"HH:MM hoặc null","elapsedDays":số nguyên hoặc null,"totalDays":số nguyên hoặc null,"staff":[{"id":"mã NV","name":"họ tên tiếng Việt","dtActual":số triệu hoặc null,"dtTarget":số triệu hoặc null,"traChamPct":số % hoặc null,"tlpvtcPct":số % hoặc null,"programs":[{"name":"tên ngành hàng","unit":"DT hoặc SL","actual":số,"target":số}]}]}`;
+{"dateStr":"DD/MM/YYYY hoặc null","timeStr":"HH:MM hoặc null","elapsedDays":số nguyên hoặc null,"totalDays":số nguyên hoặc null,"staff":[{"id":"mã NV","name":"họ tên tiếng Việt","slBan":số nguyên hoặc null,"dtActual":số triệu hoặc null,"dtTarget":số triệu hoặc null,"dtTraCham":số triệu hoặc null,"traChamPct":số % hoặc null,"tlpvtcPct":số % hoặc null,"programs":[{"name":"tên ngành hàng","unit":"DT hoặc SL","actual":số,"target":số}]}]}`;
   } else {
-    prompt = `Trích xuất chính xác 100% số liệu từ ảnh chụp màn hình app BI "Doanh thu hợp nhất" (chế độ REALTIME HÔM NAY). Bỏ qua chữ watermark chéo nền (mã nhân viên, họ tên chéo nền...). Trả về ĐÚNG 1 JSON object:
+    prompt = `Trích xuất chính xác 100% số liệu từ ảnh chụp màn hình app BI "Doanh thu hợp nhất" (chế độ REALTIME HÔM NAY). Bỏ qua chữ watermark chéo nền. Trả về ĐÚNG 1 JSON object:
 {"dateStr":"DD/MM/YYYY hoặc null","timeStr":"HH:MM hoặc null","timeProgressPct":số % tiến độ giờ bán hoặc null,"dtToday":số triệu hoặc null,"dkToday":số triệu hoặc null,"targetToday":số triệu hoặc null,"htTodayPct":số % hoặc null,"ssgToday":số % có dấu +/- hoặc null,"tlpvtcToday":số % hoặc null,"traChamToday":số % hoặc null,"programs":[{"name":"tên tiếng Việt có dấu","unit":"DT hoặc SL","actual":số,"target":số,"htPct":số %}]}
 Đọc đủ mọi dòng trong bảng CHƯƠNG TRÌNH.`;
   }
@@ -66,23 +78,54 @@ Trả về ĐÚNG 1 JSON object:
         generationConfig: { temperature: 0, responseMimeType: 'application/json' }
       })
     });
-    return { r, j: await r.json() };
+    const j = await r.json().catch(() => ({}));
+    return { r, j };
   }
 
   try {
-    let mdl = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-    let { r, j } = await callModel(mdl);
-    if (!r.ok && /no longer available|not found|deprecated/i.test(j?.error?.message || '')) {
-      mdl = await resolveFlashModel(apiKey);
-      ({ r, j } = await callModel(mdl));
+    const envModel = (process.env.GEMINI_MODEL || '').trim();
+    const candidates = [];
+    if (envModel) candidates.push(envModel);
+    DEFAULT_FALLBACK_MODELS.forEach(m => { if (!candidates.includes(m)) candidates.push(m); });
+
+    let lastErr = '';
+    let usedModel = '';
+    let data = null;
+
+    const tryList = async (list) => {
+      for (const mdl of list) {
+        const { r, j } = await callModel(mdl);
+        if (r.ok) {
+          const text = j?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+          const cleaned = text.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+          data = JSON.parse(cleaned);
+          usedModel = mdl;
+          return true;
+        }
+        const msg = j?.error?.message || `Gemini HTTP ${r.status}`;
+        lastErr = `[${mdl}] ${msg}`;
+        // Retry next fallback model on high demand / 503 / 429 / 404 / deprecated
+        if (r.status === 429 || r.status === 503 || r.status === 500 || r.status === 404 || /high demand|overloaded|unavailable|quota|not found|deprecated|no longer available/i.test(msg)) {
+          continue;
+        }
+        // Hard error (e.g. invalid API key 400/403) -> stop immediately
+        break;
+      }
+      return false;
+    };
+
+    let ok = await tryList(candidates);
+    if (!ok) {
+      const discovered = (await discoverFlashModels(apiKey)).filter(m => !candidates.includes(m));
+      if (discovered.length) {
+        ok = await tryList(discovered.slice(0, 4));
+      }
     }
-    if (!r.ok) {
-      return res.status(502).json({ error: j?.error?.message || `Gemini HTTP ${r.status}` });
+
+    if (!ok || !data) {
+      return res.status(502).json({ error: lastErr || 'Tất cả model AI đều đang bận. Vui lòng bấm Đọc lại sau vài giây.' });
     }
-    const text = j?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-    const cleaned = text.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
-    const data = JSON.parse(cleaned);
-    return res.status(200).json({ ok: true, model: mdl, data });
+    return res.status(200).json({ ok: true, model: usedModel, data });
   } catch (err) {
     return res.status(500).json({ error: err.message || 'Lỗi xử lý AI' });
   }

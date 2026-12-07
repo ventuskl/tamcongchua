@@ -439,6 +439,7 @@
       let activeModule = 'realtime';
       let searchQuery = '';
       let activeChannel = 'ALL';
+      let staffOnlyWeakFilter = false;
       let imageBuckets = {};
       let lastExportDataUrl = '';
       let lastExportFilename = '';
@@ -480,8 +481,10 @@
             id: emp.id,
             name: emp.name,
             role: emp.role || 'Nhân Viên',
+            slBan: 0,
             dtActual: 0,
             dtTarget: 0,
+            dtTraCham: 0,
             traChamPct: null,
             tlpvtcPct: null,
             programs: []
@@ -642,13 +645,32 @@
         const staffPeriod = s.staffPeriod === 'realtime' ? 'realtime' : 'luyke';
         const validStaff = (s.staffList || []).filter(stItem => !isNAStaff(stItem));
         const staffCount = Math.max(1, validStaff.length);
-        const autoTargetPerStaff = staffPeriod === 'luyke'
-          ? (targetMonth > 0 ? targetMonth / staffCount : 0)
-          : (targetToday > 0 ? targetToday / staffCount : 0);
+        const storeTargetBase = staffPeriod === 'luyke' ? targetMonth : targetToday;
+        const autoTargetPerStaff = storeTargetBase > 0 ? Math.ceil(storeTargetBase / staffCount) : 0;
+
+        // Collect all unique staff competition program names (unified, NO main/secondary split)
+        const staffProgNames = [];
+        const progTargetMap = {};
+        const storeProgsBase = staffPeriod === 'luyke' ? (s.luykePrograms || []) : (s.realtimePrograms || []);
+        storeProgsBase.forEach(sp => {
+          if (sp.name && !staffProgNames.includes(sp.name)) staffProgNames.push(sp.name);
+          if (sp.name && Number(sp.target) > 0) {
+            progTargetMap[sp.name] = Math.ceil(Number(sp.target) / staffCount);
+          }
+        });
+        validStaff.forEach(emp => {
+          (emp.programs || []).forEach(p => {
+            if (p.name && !staffProgNames.includes(p.name)) staffProgNames.push(p.name);
+            if (p.name && Number(p.target) > 0 && !progTargetMap[p.name]) {
+              progTargetMap[p.name] = Number(p.target);
+            }
+          });
+        });
 
         const staffRows = validStaff.map((emp, idx) => {
+          const slBan = Number(emp.slBan) || 0;
           const dtActual = Number(emp.dtActual) || 0;
-          const dtTarget = (Number(emp.dtTarget) > 0) ? Number(emp.dtTarget) : autoTargetPerStaff;
+          const dtTarget = (Number(emp.dtTarget) > 0) ? Math.ceil(Number(emp.dtTarget)) : autoTargetPerStaff;
           const dtProj = staffPeriod === 'luyke'
             ? (dtActual / elapsed) * total
             : (tp > 0 ? (dtActual / (tp / 100)) : dtActual);
@@ -659,13 +681,62 @@
           const onPaceEmp = staffPeriod === 'luyke' ? (htPct >= 100) : (htPct >= tp);
           const nearEmp = !onPaceEmp && htPct >= 80;
 
-          const progs = (emp.programs || []).map(p => {
+          const dtTraCham = Number(emp.dtTraCham) || 0;
+          const traChamPct = (emp.traChamPct !== null && emp.traChamPct !== undefined && emp.traChamPct !== '')
+            ? Number(emp.traChamPct)
+            : (dtActual > 0 ? (dtTraCham / dtActual) * 100 : 0);
+
+          const progMap = {};
+          (emp.programs || []).forEach(p => {
             const pAct = Number(p.actual) || 0;
-            const pTgt = Number(p.target) || 0;
-            const pProj = staffPeriod === 'luyke' ? (pAct / elapsed) * total : pAct;
-            const pHt = pTgt > 0 ? (pProj / pTgt) * 100 : 0;
-            const pPass = staffPeriod === 'luyke' ? (pHt >= 100) : (pHt >= tp);
-            return { ...p, actual: pAct, target: pTgt, htPct: pHt, pass: pPass };
+            const pTgt = Number(p.target) > 0 ? Number(p.target) : (progTargetMap[p.name] || 0);
+            const pProj = staffPeriod === 'luyke' ? (pAct / elapsed) * total : (tp > 0 ? (pAct / (tp / 100)) : pAct);
+            const pHt = pTgt > 0 ? (staffPeriod === 'luyke' ? (pProj / pTgt) * 100 : (pAct / pTgt) * 100) : 0;
+            const pPass = staffPeriod === 'luyke' ? (pTgt > 0 ? pProj >= pTgt : pAct > 0) : (pHt >= tp);
+            progMap[p.name] = { ...p, actual: pAct, target: pTgt, proj: pProj, htPct: pHt, pass: pPass };
+          });
+
+          const progs = staffProgNames.map(pName => {
+            if (progMap[pName]) return progMap[pName];
+            const pTgt = progTargetMap[pName] || 0;
+            return { name: pName, unit: 'DT', actual: 0, target: pTgt, proj: 0, htPct: 0, pass: false };
+          });
+          const passProgCount = progs.filter(p => p.pass).length;
+          const totalProgCount = progs.length;
+          const progPassPct = totalProgCount > 0 ? (passProgCount / totalProgCount) * 100 : 0;
+
+          return {
+            ...emp,
+            origIdx: idx,
+            slBan,
+            dtActual,
+            dtTarget,
+            dtProj,
+            htPct,
+            remVal,
+            dtTraCham,
+            traChamPct,
+            onPace: onPaceEmp,
+            nearGoal: nearEmp,
+            progs,
+            progMap,
+            passProgCount,
+            totalProgCount,
+            progPassPct
+          };
+        }).sort((a, b) => {
+          if (b.htPct !== a.htPct) return b.htPct - a.htPct;
+          return b.dtActual - a.dtActual;
+        });
+
+        const staffTotalDt = staffRows.reduce((acc, r) => acc + r.dtActual, 0);
+        const staffTotalTarget = staffRows.reduce((acc, r) => acc + r.dtTarget, 0);
+        const staffAvgTarget = staffRows.length ? Math.ceil(staffTotalTarget / staffRows.length) : autoTargetPerStaff;
+        const staffAchievedCount = staffRows.filter(r => r.onPace).length;
+        const staffNearCount = staffRows.filter(r => r.nearGoal).length;
+        const staffTop1 = staffRows.length ? staffRows[0] : null;
+
+        return { ...p, actual: pAct, target: pTgt, htPct: pHt, pass: pPass };
           });
           const passProgCount = progs.filter(p => p.pass).length;
           return {
@@ -824,22 +895,29 @@
                 : `Trích xuất chính xác 100% số liệu từ ảnh chụp màn hình app BI (REALTIME). Bỏ qua watermark. Trả về JSON: {"dateStr":"DD/MM/YYYY","timeStr":"HH:MM","timeProgressPct":null,"dtToday":null,"dkToday":null,"targetToday":null,"htTodayPct":null,"ssgToday":null,"tlpvtcToday":null,"traChamToday":null,"programs":[{"name":"","unit":"DT","actual":0,"target":0,"htPct":0}]}`);
 
             const parts = [{ text: prompt }, ...imagesB64.map(b64 => ({ inline_data: { mime_type: 'image/jpeg', data: b64 } }))];
-            let mdl = 'gemini-3.5-flash-lite';
+            const fbModels = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'];
             async function callG(m) {
               const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } })
               });
-              return { r, j: await r.json() };
+              return { r, j: await r.json().catch(() => ({})) };
             }
-            let { r, j } = await callG(mdl);
-            if (!r.ok && /no longer available|not found|deprecated/i.test(j?.error?.message || '')) {
-              mdl = await resolveFlashModel(apiKey);
-              ({ r, j } = await callG(mdl));
+            let lastGMsg = '';
+            for (const mdl of fbModels) {
+              const { r, j } = await callG(mdl);
+              if (r.ok) {
+                const raw = (j?.candidates?.[0]?.content?.parts?.[0]?.text || '{}').replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+                data = JSON.parse(raw);
+                break;
+              }
+              lastGMsg = j?.error?.message || `HTTP ${r.status}`;
+              if (r.status === 429 || r.status === 503 || r.status === 500 || r.status === 404 || /high demand|overloaded|unavailable|not found|deprecated/i.test(lastGMsg)) {
+                continue;
+              }
+              break;
             }
-            if (!r.ok) throw new Error(j?.error?.message || `HTTP ${r.status}`);
-            const raw = (j?.candidates?.[0]?.content?.parts?.[0]?.text || '{}').replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
-            data = JSON.parse(raw);
+            if (!data) throw new Error(lastGMsg || 'Tất cả model AI đều đang bận. Bấm Đọc lại sau vài giây.');
           }
 
           // Apply data cleanly
@@ -848,687 +926,206 @@
           let revHit = 0;
           let staffHit = 0;
           if (isStaff) {
-            if (typeof data.elapsedDays === 'number') st.elapsedDays = data.elapsedDays;
-            if (typeof data.totalDays === 'number') st.totalDays = data.totalDays;
-            const normS = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/\s+/g, ' ').trim();
-            if (Array.isArray(data.staff) && data.staff.length > 0) {
-              if (!Array.isArray(st.staffList)) st.staffList = [];
-              data.staff.forEach(item => {
-                const rawId = String(item.id || '').trim();
-                const rawName = String(item.name || '').trim();
-                const nLow = normS(rawName);
-                const idLow = rawId.toLowerCase();
-                if (!rawName || idLow === 'n/a' || nLow === 'n/a' || nLow.includes('chua phan bo') || nLow.includes('tong sieu thi') || nLow === 'khac') {
-                  return; // Exclude N/A & unassigned
-                }
-                let targetEmp = st.staffList.find(e => (rawId && String(e.id) === rawId) || (normS(e.name) === nLow));
-                if (!targetEmp) {
-                  targetEmp = st.staffList.find(e => nLow && normS(e.name).includes(nLow));
-                }
-                if (!targetEmp) {
-                  targetEmp = { id: rawId || ('NV' + (st.staffList.length + 1)), name: rawName, role: 'Nhân Viên', dtActual: 0, dtTarget: 0, traChamPct: null, tlpvtcPct: null, programs: [] };
-                  st.staffList.push(targetEmp);
-                }
-                if (typeof item.dtActual === 'number') targetEmp.dtActual = item.dtActual;
-                if (typeof item.dtTarget === 'number' && item.dtTarget > 0) targetEmp.dtTarget = item.dtTarget;
-                if (typeof item.traChamPct === 'number') targetEmp.traChamPct = item.traChamPct;
-                if (typeof item.tlpvtcPct === 'number') targetEmp.tlpvtcPct = item.tlpvtcPct;
-                if (Array.isArray(item.programs) && item.programs.length > 0) {
-                  targetEmp.programs = item.programs.map(p => ({
-                    name: String(p.name || 'Ngành hàng').trim(),
-                    unit: String(p.unit || 'DT').toUpperCase() === 'SL' ? 'SL' : 'DT',
-                    actual: Number(p.actual) || 0,
-                    target: Number(p.target) || 0
-                  }));
-                }
-                staffHit++;
-              });
-            }
-          } else if (isLK) {
-            if (typeof data.elapsedDays === 'number') st.elapsedDays = data.elapsedDays;
-            if (typeof data.totalDays === 'number') st.totalDays = data.totalDays;
-            if (typeof data.lkMonth === 'number') { st.lkMonth = data.lkMonth; revHit++; }
-            if (typeof data.dkMonth === 'number') { st.dkMonth = data.dkMonth; revHit++; }
-            if (typeof data.targetMonth === 'number') { st.targetMonth = data.targetMonth; revHit++; }
-            if (typeof data.htMonthPct === 'number') st.htMonthPctOverride = data.htMonthPct; else if (revHit > 0) st.htMonthPctOverride = null;
-            if (typeof data.tlpvtcMonth === 'number') st.tlpvtcMonth = data.tlpvtcMonth;
-            if (data.traChamLk !== undefined) st.traChamLk = typeof data.traChamLk === 'number' ? data.traChamLk : null;
-          } else {
-            if (typeof data.timeProgressPct === 'number') st.timeProgressPct = data.timeProgressPct;
-            if (typeof data.dtToday === 'number') { st.dtToday = data.dtToday; revHit++; }
-            if (typeof data.dkToday === 'number') { st.dkToday = data.dkToday; revHit++; }
-            if (typeof data.targetToday === 'number') { st.targetToday = data.targetToday; revHit++; }
-            if (typeof data.htTodayPct === 'number') st.htTodayPctOverride = data.htTodayPct; else if (revHit > 0) st.htTodayPctOverride = null;
-            if (typeof data.ssgToday === 'number') { st.ssgToday = data.ssgToday; revHit++; }
-            if (typeof data.tlpvtcToday === 'number') st.tlpvtcToday = data.tlpvtcToday;
-            if (data.traChamToday !== undefined) st.traChamToday = typeof data.traChamToday === 'number' ? data.traChamToday : null;
-          }
-
-          let progHit = 0;
-          if (Array.isArray(data.programs) && data.programs.length > 0) {
-            setCurrentPrograms(data.programs.map((p, idx) => ({
-              id: 'ai_' + Date.now() + '_' + idx,
-              name: String(p.name || 'Ngành hàng').trim(),
-              unit: String(p.unit || 'DT').toUpperCase() === 'SL' ? 'SL' : 'DT',
-              actual: Number(p.actual) || 0,
-              target: Number(p.target) || 0,
-              ...(isLK ? { htProjPct: Number(p.htProjPct) || 0 } : { htPct: Number(p.htPct) || 0 })
-            })));
-            progHit = data.programs.length;
-          }
-
-          bar.style.width = '100%';
-          clearInterval(tick);
-          saveStoreData();
-          syncAppUI();
-          renderPreview();
-          setTimeout(() => loadWrap.classList.add('hidden'), 350);
-          if (isStaff) {
-            showToast(`Kho ${st.code}: AI đã cập nhật số liệu cho ${staffHit} nhân viên (đã loại N/A)!`);
-          } else {
-            showToast(`Kho ${st.code}: AI đã cập nhật ${revHit > 0 ? 'Doanh thu' : ''}${revHit > 0 && progHit > 0 ? ' + ' : ''}${progHit > 0 ? progHit + ' ngành Thi đua' : ''}!`);
-          }
-        } catch (err) {
-          clearInterval(tick);
-          loadWrap.classList.add('hidden');
-          errWrap.classList.remove('hidden');
-          document.getElementById('aiErrorText').textContent = err.message || String(err);
-        }
-      }
-
-      // =====================================================
-      // RENDER STORE PICKER & APP CHROME
-      // =====================================================
-      function renderStorePicker() {
-        const list = allowedStores();
-        document.getElementById('allowedStoreCount').textContent = String(list.length);
-        document.getElementById('storeFilterBar').classList.toggle('hidden', list.length <= 3);
-
-        // Channel filter pills
-        const channels = ['ALL', ...new Set(list.map(s => s.channel).filter(Boolean))];
-        document.getElementById('channelPills').innerHTML = channels.map(ch => `
-          <button type="button" data-ch="${ch}" class="ch-pill px-2.5 py-1 rounded-lg text-[11px] font-extrabold shrink-0 transition ${activeChannel === ch ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
-            ${ch === 'ALL' ? `Tất cả (${list.length})` : ch}
-          </button>
-        `).join('');
-
-        document.querySelectorAll('.ch-pill').forEach(b => {
-          b.addEventListener('click', () => { activeChannel = b.dataset.ch; renderStorePicker(); });
-        });
-
-        const q = searchQuery.trim().toLowerCase();
-        const filtered = list.filter(s => {
-          if (activeChannel !== 'ALL' && s.channel !== activeChannel) return false;
-          if (!q) return true;
-          return s.code.toLowerCase().includes(q) || s.name.toLowerCase().includes(q) || s.cluster.toLowerCase().includes(q);
-        });
-
-        const grid = document.getElementById('storeListGrid');
-        grid.innerHTML = filtered.map(s => {
-          const active = s.code === activeStoreCode;
-          return `
-            <button type="button" data-pick-store="${s.code}" class="pick-store-btn rounded-xl p-2 border-2 text-left transition flex items-center gap-2 ${active ? 'border-sky-600 bg-sky-50 text-sky-900 shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}">
-              <span class="px-2 py-1 rounded-lg text-[11px] font-black shrink-0 ${active ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-700'}">${s.code}</span>
-              <div class="min-w-0 flex-1">
-                <div class="text-xs font-extrabold truncate">${s.name}</div>
-                <div class="text-[10px] text-slate-500 truncate">${s.cluster} · ${s.channel}</div>
-              </div>
-            </button>
-          `;
-        }).join('') || '<div class="col-span-2 text-center py-4 text-xs text-slate-400">Không tìm thấy kho phù hợp.</div>';
-
-        grid.querySelectorAll('.pick-store-btn').forEach(btn => {
-          btn.addEventListener('click', () => {
-            activeStoreCode = btn.dataset.pickStore;
-            syncAppUI();
-            renderPreview();
-          });
-        });
-      }
-
-      function syncAppUI() {
-        const list = allowedStores();
-        if (!list.some(s => s.code === activeStoreCode) && list.length) {
-          activeStoreCode = list[0].code;
-        }
-        const st = currentStore();
-        const isLuyKe = activeModule === 'luyke';
-        const isStaff = activeModule === 'staff';
-        const modLabel = isStaff ? 'Sức khỏe NV' : (isLuyKe ? 'Lũy kế' : 'Realtime');
-        const isDMX = /^(ĐM|DM)/i.test(st.channel);
-
-        document.getElementById('appHeader').className = `${isDMX ? 'brand-teal' : 'brand-blue'} text-white sticky top-0 z-30 shadow-md transition-colors`;
-        document.getElementById('headerStoreBadge').textContent = `KHO ${st.code}`;
-        document.getElementById('headerUserBadge').textContent = currentUser ? currentUser.name : '';
-        document.getElementById('headerMeta').textContent = `${st.name} · ${st.dateStr} · ${st.timeStr}`;
-        document.getElementById('selectedClusterBadge').textContent = `${st.cluster} · ${st.channel}`;
-
-        document.getElementById('btnOpenAdmin').classList.toggle('hidden', !currentUser || currentUser.role !== 'admin');
-        const hasKey = !!getApiKey();
-        document.getElementById('apiDot').className = `w-2 h-2 rounded-full shrink-0 ${hasKey ? 'bg-emerald-300' : 'bg-amber-300'}`;
-
-        document.querySelectorAll('.module-tab-btn').forEach(btn => {
-          const active = btn.dataset.module === activeModule;
-          btn.className = active
-            ? 'module-tab-btn tap-btn rounded-lg py-2 px-1.5 text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1 bg-white text-sky-700 shadow-sm transition'
-            : 'module-tab-btn tap-btn rounded-lg py-2 px-1.5 text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1 text-slate-600 transition';
-        });
-
-        document.getElementById('uploadSectionTitle').textContent = isStaff
-          ? `Gửi ảnh KPI Nhân viên — Kho ${st.code} (${(st.staffList || []).length} NV)`
-          : `Gửi 2 ảnh ${modLabel} & Thi đua — Kho ${st.code}`;
-        document.getElementById('uploadLockBadge').textContent = `AI Vision · ${st.code}`;
-        document.getElementById('uploadCtaTitle').textContent = isStaff
-          ? `Chạm chọn ảnh Doanh thu / Thi đua NV (Kho ${st.code})`
-          : `Chạm chọn 2 ảnh ${modLabel} + Thi đua (Kho ${st.code})`;
-        document.getElementById('previewTitle').textContent = isStaff
-          ? `Bảng Sức khỏe Nhân viên — Kho ${st.code}`
-          : `Bảng ${modLabel} + Thi đua — Kho ${st.code}`;
-        document.getElementById('btnDownloadLabel').textContent = `Tải ảnh 4K — ${modLabel} ${st.code}`;
-        document.getElementById('btnDownload4K').className = `tap-btn flex-1 py-2.5 px-4 rounded-xl ${isDMX ? 'brand-teal' : 'brand-blue'} hover:brightness-105 text-white text-sm sm:text-base font-extrabold flex items-center justify-center gap-2 shadow-md transition`;
-
-        document.getElementById('editorTitle').textContent = `Sửa ${modLabel} — Kho ${st.code}`;
-        document.getElementById('btnAddProgram').classList.toggle('hidden', isStaff);
-        document.getElementById('fieldsLuyKe').classList.toggle('hidden', !isLuyKe);
-        document.getElementById('fieldsRealtime').classList.toggle('hidden', activeModule !== 'realtime');
-        document.getElementById('fieldsStaff').classList.toggle('hidden', !isStaff);
-        document.getElementById('programEditorList').classList.toggle('hidden', isStaff);
-        document.getElementById('edStaffPeriod').value = st.staffPeriod || 'luyke';
-
-        document.getElementById('inpDate').value = st.dateStr;
-        document.getElementById('inpTime').value = st.timeStr;
-        document.getElementById('inpTimeProgress').value = st.timeProgressPct;
-        document.getElementById('inpElapsedDays').value = st.elapsedDays;
-        document.getElementById('inpTotalDays').value = st.totalDays;
-        document.getElementById('edTargetMonth').value = st.targetMonth;
-        document.getElementById('edLkMonth').value = st.lkMonth;
-        document.getElementById('edDkMonth').value = st.dkMonth;
-        document.getElementById('edTlpvtcMonth').value = st.tlpvtcMonth ?? 0;
-        document.getElementById('edDtToday').value = st.dtToday;
-        document.getElementById('edDkToday').value = st.dkToday ?? 0;
-        document.getElementById('edTargetToday').value = st.targetToday;
-        document.getElementById('edSsgToday').value = st.ssgToday;
-        document.getElementById('edTlpvtcToday').value = st.tlpvtcToday ?? 0;
-
-        renderStorePicker();
-        if (isStaff) renderStaffEditor();
-        else renderProgramEditor();
-        renderThumbs();
-      }
-
-      function renderStaffEditor() {
-        const st = currentStore();
-        const staff = st.staffList || [];
-        const box = document.getElementById('staffEditorList');
-        if (!staff.length) {
-          box.innerHTML = `<div class="text-xs text-slate-500 text-center py-3 bg-slate-50 rounded-xl border border-dashed border-slate-300">Chưa có nhân viên. Bấm "+ Thêm NV" để tạo danh sách.</div>`;
-          return;
-        }
-        box.innerHTML = staff.map((emp, idx) => `
-          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2" data-staff-idx="${idx}">
-            <div class="flex items-center gap-1.5">
-              <input type="text" data-sfield="id" value="${String(emp.id || '').replace(/"/g, '&quot;')}" placeholder="Mã NV" class="staff-inp w-20 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-mono font-bold text-slate-700" />
-              <input type="text" data-sfield="name" value="${String(emp.name || '').replace(/"/g, '&quot;')}" placeholder="Tên nhân viên" class="staff-inp flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-slate-900" />
-              <button type="button" data-del-staff="${idx}" class="staff-del-btn w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center shrink-0"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-            </div>
-            <div class="grid grid-cols-4 gap-1.5">
-              <div>
-                <label class="block text-[10px] font-semibold text-slate-500">DT thực hiện</label>
-                <input type="number" step="0.1" data-sfield="dtActual" value="${emp.dtActual || 0}" class="staff-inp w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-extrabold text-emerald-700" />
-              </div>
-              <div>
-                <label class="block text-[10px] font-semibold text-slate-500">Target NV</label>
-                <input type="number" step="0.1" data-sfield="dtTarget" value="${emp.dtTarget || 0}" placeholder="Tự chia" class="staff-inp w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-sky-700" />
-              </div>
-              <div>
-                <label class="block text-[10px] font-semibold text-slate-500">Trả chậm %</label>
-                <input type="number" step="0.1" data-sfield="traChamPct" value="${emp.traChamPct ?? ''}" placeholder="—" class="staff-inp w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-amber-700" />
-              </div>
-              <div>
-                <label class="block text-[10px] font-semibold text-slate-500">TLPVTC %</label>
-                <input type="number" step="0.1" data-sfield="tlpvtcPct" value="${emp.tlpvtcPct ?? ''}" placeholder="—" class="staff-inp w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-pink-700" />
-              </div>
-            </div>
-          </div>
-        `).join('');
-        if (window.lucide) lucide.createIcons();
-
-        box.querySelectorAll('.staff-inp').forEach(inp => {
-          inp.addEventListener('input', (e) => {
-            const idx = Number(e.target.closest('[data-staff-idx]').dataset.staffIdx);
-            const f = e.target.dataset.sfield;
-            if (f === 'id' || f === 'name') staff[idx][f] = e.target.value;
-            else if (f === 'traChamPct' || f === 'tlpvtcPct') staff[idx][f] = e.target.value === '' ? null : (parseFloat(e.target.value) || 0);
-            else staff[idx][f] = parseFloat(e.target.value) || 0;
-            saveStoreData();
-            renderPreview();
-          });
-        });
-        box.querySelectorAll('.staff-del-btn').forEach(btn => {
-          btn.addEventListener('click', () => {
-            staff.splice(Number(btn.dataset.delStaff), 1);
-            saveStoreData();
-            renderStaffEditor();
-            renderPreview();
-          });
-        });
-      }
-
-      function renderProgramEditor() {
-        const progs = currentPrograms();
-        const isLK = activeModule === 'luyke';
-        const list = document.getElementById('programEditorList');
-        if (!progs.length) {
-          list.innerHTML = `<div class="text-xs text-slate-500 text-center py-3 bg-slate-50 rounded-xl border border-dashed border-slate-300">Chưa có ngành hàng. Gửi ảnh cho AI đọc hoặc bấm "+ Thêm ngành".</div>`;
-          return;
-        }
-        list.innerHTML = progs.map((p, idx) => `
-          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 space-y-1.5" data-prog-idx="${idx}">
-            <div class="flex items-center gap-1.5">
-              <input type="text" data-field="name" value="${p.name.replace(/"/g, '&quot;')}" class="prog-input flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold" />
-              <select data-field="unit" class="prog-input rounded-lg border border-slate-300 bg-white px-1.5 py-1 text-xs font-extrabold">
-                <option value="DT" ${p.unit === 'DT' ? 'selected' : ''}>DT</option>
-                <option value="SL" ${p.unit === 'SL' ? 'selected' : ''}>SL</option>
-              </select>
-              <button type="button" data-del-idx="${idx}" class="prog-del-btn w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-            </div>
-            <div class="grid grid-cols-3 gap-1.5">
-              <input type="number" step="0.01" data-field="actual" value="${p.actual}" placeholder="Thực hiện" class="prog-input rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-emerald-700" />
-              <input type="number" step="0.01" data-field="target" value="${p.target}" placeholder="Target" class="prog-input rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold" />
-              <input type="number" step="0.1" data-field="${isLK ? 'htProjPct' : 'htPct'}" value="${isLK ? (p.htProjPct ?? 0) : (p.htPct ?? 0)}" placeholder="% HT" class="prog-input rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-sky-700" />
-            </div>
-          </div>
-        `).join('');
-        if (window.lucide) lucide.createIcons();
-
-        list.querySelectorAll('.prog-input').forEach(inp => {
-          inp.addEventListener('input', (e) => {
-            const idx = Number(e.target.closest('[data-prog-idx]').dataset.progIdx);
-            const f = e.target.dataset.field;
-            if (f === 'name' || f === 'unit') progs[idx][f] = e.target.value;
-            else progs[idx][f] = parseFloat(e.target.value) || 0;
-            saveStoreData();
-            renderPreview();
-          });
-        });
-        list.querySelectorAll('.prog-del-btn').forEach(btn => {
-          btn.addEventListener('click', () => {
-            progs.splice(Number(btn.dataset.delIdx), 1);
-            saveStoreData();
-            renderProgramEditor();
-            renderPreview();
-          });
-        });
-      }
-
-      function renderThumbs() {
-        const imgs = imageBuckets[bucketKey()] || [];
-        const wrap = document.getElementById('uploadedThumbsWrap');
-        const c = document.getElementById('uploadedThumbs');
-        if (!imgs.length) { wrap.classList.add('hidden'); c.innerHTML = ''; return; }
-        wrap.classList.remove('hidden');
-        document.getElementById('thumbsLabel').textContent = `Ảnh Kho ${activeStoreCode} (${imgs.length} ảnh)`;
-        c.innerHTML = imgs.map((img, i) => `
-          <button type="button" data-ti="${i}" class="ti-btn relative shrink-0 w-14 h-18 rounded-xl overflow-hidden border-2 border-sky-300">
-            <img src="${img.url}" alt="${img.name}" class="w-full h-full object-cover" />
-          </button>
-        `).join('');
-        c.querySelectorAll('.ti-btn').forEach(b => {
-          b.addEventListener('click', () => {
-            const it = imgs[Number(b.dataset.ti)];
-            if (it) openImageModal(it.url, `Ảnh gốc — Kho ${activeStoreCode}`, false);
-          });
-        });
-      }
-
-      function openImageModal(src, title, isExport) {
-        document.getElementById('modalTitle').textContent = title;
-        document.getElementById('modalImg').src = src;
-        document.getElementById('modalFooter').classList.toggle('hidden', !isExport);
-        document.getElementById('imageModal').classList.remove('hidden');
-      }
-
-      // =====================================================
-      // LIVE PREVIEW
-      // =====================================================
-      function renderPreview() {
-        const m = calcStoreMetrics(currentStore());
-        const isDMX = /^(ĐM|DM)/i.test(m.channel);
-        const hCls = isDMX ? 'brand-teal' : 'brand-blue';
-        const bBg = isDMX ? '#0F766E' : '#005A9C';
-        const tpStr = fmtPct1(m.tp);
-
-        if (activeModule === 'staff') {
           const isStLK = m.staffPeriod === 'luyke';
-          const periodSub = isStLK
-            ? `${m.dateStr} · Lũy kế ${m.elapsed}/${m.total} ngày · ${m.staffRows.length} nhân sự (đã loại N/A)`
-            : `${m.dateStr} · Cập nhật ${m.timeStr} · Tiến độ ${tpStr} · ${m.staffRows.length} nhân sự`;
-
-          const staffRowsHtml = m.staffRows.map((r, idx) => {
-            const dotCol = r.onPace ? '#16A34A' : (r.nearGoal ? '#D9822B' : '#DC2626');
-            const barCol = r.onPace ? '#10B981' : (r.nearGoal ? '#D9822B' : '#DC2626');
-            const pCls = r.onPace ? 'bg-[#16A34A]' : (r.nearGoal ? 'bg-[#D9822B]' : 'bg-[#DC2626]');
-            const barW = Math.min(100, Math.max(r.htPct > 0 ? 4 : 0, r.htPct));
-            const remTxt = isStLK
-              ? (r.htPct >= 100 ? '<span class="text-emerald-600 font-extrabold">Đạt</span>' : `<span class="text-rose-600 font-extrabold">${fmtVi(r.remVal, 1, 100)}</span>`)
-              : (r.remVal <= 0 ? `<span class="text-emerald-600 font-extrabold">Vượt ${fmtVi(Math.abs(r.remVal), 1, 100)}</span>` : `<span class="text-rose-600 font-extrabold">${fmtVi(r.remVal, 1, 100)}</span>`);
-            return `
-              <tr class="${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'} border-t border-slate-200">
-                <td class="py-2 px-1.5 text-center text-[11px] font-extrabold ${idx === 0 ? 'text-amber-600' : 'text-slate-500'}">${idx + 1}</td>
-                <td class="py-2 px-2 text-left">
-                  <div class="flex items-center gap-1.5">
-                    <span class="w-2 h-2 rounded-full shrink-0" style="background:${dotCol}"></span>
-                    <div class="min-w-0">
-                      <div class="text-xs font-bold text-slate-900 truncate">${r.name}</div>
-                      <div class="text-[10px] text-slate-400 font-mono">MNV: ${r.id}${r.totalProgCount ? ` · TĐ: ${r.passProgCount}/${r.totalProgCount}` : ''}</div>
-                    </div>
-                  </div>
-                </td>
-                <td class="py-2 px-1.5 text-center text-xs font-extrabold text-emerald-700">${fmtVi(r.dtActual, 1, 100)}</td>
-                <td class="py-2 px-1.5 text-center text-xs font-bold text-sky-700">${fmtVi(r.dtProj, 1, 100)}</td>
-                <td class="py-2 px-1.5 text-center text-xs font-bold text-slate-700">${fmtVi(r.dtTarget, 1, 100)}</td>
-                <td class="py-2 px-1.5 min-w-[110px]"><div class="flex items-center gap-1.5"><div class="flex-1 h-2 bg-slate-200 rounded-full relative"><div class="h-full rounded-full" style="width:${barW.toFixed(1)}%;background:${barCol}"></div></div><span class="${pCls} text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full shrink-0">${fmtPct1(r.htPct)}</span></div></td>
-                <td class="py-2 px-1.5 text-center text-[11px] whitespace-nowrap">${remTxt}</td>
-              </tr>`;
-          }).join('');
-
-          // Unified Staff Competition Table (if any staff has programs — NO main/secondary split)
-          let compBlockHtml = '';
-          if (m.staffProgNames.length > 0) {
-            const compRowsHtml = m.staffRows.map((r, idx) => {
-              const badges = m.staffProgNames.map(pName => {
-                const found = (r.progs || []).find(p => p.name === pName);
-                if (!found) return '';
-                const bCls = found.pass ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : (found.htPct >= 80 ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-rose-50 border-rose-200 text-rose-800');
-                return `<span class="inline-block px-1.5 py-0.5 rounded border text-[10px] font-bold ${bCls} mr-1 mb-1">${found.name}: ${fmtVi(found.actual, found.unit === 'SL' ? 0 : 1, 100)}/${fmtVi(found.target, found.unit === 'SL' ? 0 : 1, 100)} (${fmtPct1(found.htPct)})</span>`;
-              }).join('');
-              return `
-                <tr class="${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'} border-t border-slate-200">
-                  <td class="py-2 px-2 text-left align-top whitespace-nowrap">
-                    <div class="text-xs font-bold text-slate-900">${r.name}</div>
-                    <div class="text-[10px] font-extrabold text-sky-700">${r.passProgCount}/${r.totalProgCount} ngành đạt</div>
-                  </td>
-                  <td class="py-2 px-2 text-left">${badges || '<span class="text-[11px] text-slate-400">Chưa có dữ liệu thi đua</span>'}</td>
-                </tr>`;
-            }).join('');
-            compBlockHtml = `
-              <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                <div class="text-white text-xs font-extrabold px-3 py-2" style="background:${bBg}">THI ĐUA NGÀNH HÀNG THEO NHÂN VIÊN — ST ${m.code} (GỘP CHUNG)</div>
-                <div class="overflow-x-auto"><table class="w-full border-collapse"><thead><tr class="bg-[#EBF3FA] text-[#0F2942] text-[10px] font-extrabold"><th class="py-2 px-2 text-left">NHÂN VIÊN</th><th class="py-2 px-2 text-left">CHI TIẾT NGÀNH HÀNG THI ĐUA</th></tr></thead><tbody>${compRowsHtml}</tbody></table></div>
-              </div>`;
-          }
-
-          document.getElementById('boardPreview').innerHTML = `
-            <div class="${hCls} text-white text-center px-3 py-3.5">
-              <h3 class="text-sm sm:text-base font-black">SỨC KHỎE NHÂN VIÊN — ${m.code} - ${m.name}</h3>
-              <p class="text-[11px] text-sky-100 font-semibold mt-1">${periodSub}</p>
-            </div>
-            <div class="p-2.5 sm:p-3.5 space-y-3">
-              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                <div class="rounded-xl p-2 text-center text-white" style="background:#0284C7"><div class="text-[10px] font-extrabold uppercase mb-1">NHÂN SỰ</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:#0369A1">${m.staffRows.length} NV</div><div class="text-[10px] mt-1">Loại trừ N/A</div></div>
-                <div class="rounded-xl p-2 text-center text-white" style="background:#F5A623"><div class="text-[10px] font-extrabold uppercase mb-1">TỔNG DT NV</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:#D97706">${fmtVi(m.staffTotalDt, 0)}</div><div class="text-[10px] mt-1">triệu đồng</div></div>
-                <div class="rounded-xl p-2 text-center text-white" style="background:#17A2B8"><div class="text-[10px] font-extrabold uppercase mb-1">TARGET / NV</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:#0E7490">${fmtVi(m.staffAvgTarget, 0)}</div><div class="text-[10px] mt-1">${isStLK ? 'Target tháng' : 'Target ngày'}</div></div>
-                <div class="rounded-xl p-2 text-center text-white" style="background:#27AE60"><div class="text-[10px] font-extrabold uppercase mb-1">NV ĐẠT</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:#15803D">${m.staffAchievedCount}/${m.staffRows.length}</div><div class="text-[10px] mt-1">${m.staffNearCount} cận đích</div></div>
-                <div class="col-span-2 sm:col-span-1 rounded-xl p-2 text-center text-white" style="background:#E83E8C"><div class="text-[10px] font-extrabold uppercase mb-1">TOP 1 NV</div><div class="bg-white rounded-lg py-1.5 text-sm font-black truncate px-1" style="color:#BE185D">${m.staffTop1 ? m.staffTop1.name.split(' ').slice(-2).join(' ') : '—'}</div><div class="text-[10px] mt-1">${m.staffTop1 ? fmtPct1(m.staffTop1.htPct) : '—'}</div></div>
-              </div>
-              <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                <div class="text-white text-xs font-extrabold px-3 py-2" style="background:${bBg}">BẢNG XẾP HẠNG DOANH THU NHÂN VIÊN — ST ${m.code}</div>
-                <div class="overflow-x-auto"><table class="w-full border-collapse"><thead><tr class="bg-[#EBF3FA] text-[#0F2942] text-[10px] font-extrabold"><th class="py-2 px-1.5">HẠNG</th><th class="py-2 px-2 text-left">NHÂN VIÊN</th><th class="py-2 px-1.5">THỰC HIỆN</th><th class="py-2 px-1.5">${isStLK ? 'DỰ KIẾN THÁNG' : 'DỰ KIẾN NGÀY'}</th><th class="py-2 px-1.5">TARGET NV</th><th class="py-2 px-1.5">% HT</th><th class="py-2 px-1.5">CÒN LẠI</th></tr></thead><tbody>${staffRowsHtml || '<tr><td colspan="7" class="py-5 text-center text-xs text-slate-400">Chưa có dữ liệu nhân viên.</td></tr>'}</tbody></table></div>
-              </div>
-              ${compBlockHtml}
-            </div>`;
-        } else if (activeModule === 'luyke') {
-          const dkBg = m.htDkPct >= 100 ? '#27AE60' : (m.htDkPct >= 80 ? '#D9822B' : '#DC2626');
-          const dkFg = m.htDkPct >= 100 ? '#15803D' : (m.htDkPct >= 80 ? '#B45309' : '#B91C1C');
-          const rowsHtml = m.lkRows.map((r, idx) => {
-            const dotCol = r.htProjPct >= 100 ? '#16A34A' : (r.htProjPct >= 80 ? '#D9822B' : '#DC2626');
-            const pCls = r.htProjPct >= 100 ? 'bg-[#16A34A]' : (r.htProjPct >= 80 ? 'bg-[#D9822B]' : 'bg-[#DC2626]');
-            return `
-              <tr class="${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'} border-t border-slate-200">
-                <td class="py-2 px-1.5 text-center text-[11px] text-slate-500">${idx + 1}</td>
-                <td class="py-2 px-2 text-left"><div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full shrink-0" style="background:${dotCol}"></span><span class="text-xs font-bold text-slate-900">${r.name}</span><span class="text-[9px] font-extrabold px-1 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-600">${r.unit}</span></div></td>
-                <td class="py-2 px-1.5 text-center text-xs font-extrabold text-emerald-700">${fmtVi(r.actual, r.unit === 'SL' ? 0 : 2, 1000)}</td>
-                <td class="py-2 px-1.5 text-center text-xs font-bold">${fmtVi(r.target, r.unit === 'SL' ? 0 : 2, 1000)}</td>
-                <td class="py-2 px-1.5 text-center"><span class="${pCls} text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full">${fmtPct1(r.htProjPct)}</span></td>
-                <td class="py-2 px-1.5 text-center text-xs font-extrabold ${r.htProjPct >= 100 ? 'text-emerald-600' : 'text-rose-600'}">${r.htProjPct >= 100 ? 'Đạt' : fmtVi(r.remMonth, 1, 100)}</td>
-              </tr>`;
-          }).join('');
-
-          document.getElementById('boardPreview').innerHTML = `
-            <div class="${hCls} text-white text-center px-3 py-3.5">
-              <h3 class="text-sm sm:text-base font-black">DOANH THU LŨY KẾ &amp; THI ĐUA — ${m.code} - ${m.name}</h3>
-              <p class="text-[11px] text-sky-100 font-semibold mt-1">${m.dateStr} · Lũy kế ${m.elapsed}/${m.total} ngày (còn ${m.remDays} ngày)</p>
-            </div>
-            <div class="p-2.5 sm:p-3.5 space-y-3">
-              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                <div class="rounded-xl p-2 text-center text-white" style="background:#17A2B8"><div class="text-[10px] font-extrabold uppercase mb-1">TARGET THÁNG</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:#0E7490">${fmtVi(m.targetMonth, 0)}</div><div class="text-[10px] mt-1">triệu đồng</div></div>
-                <div class="rounded-xl p-2 text-center text-white" style="background:#F5A623"><div class="text-[10px] font-extrabold uppercase mb-1">LŨY KẾ QĐ</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:#D97706">${fmtVi(m.lkMonth, 0)}</div><div class="text-[10px] mt-1">${m.elapsed}/${m.total} ngày</div></div>
-                <div class="rounded-xl p-2 text-center text-white" style="background:${dkBg}"><div class="text-[10px] font-extrabold uppercase mb-1">% HT DỰ KIẾN</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:${dkFg}">${fmtPct1(m.htDkPct)}</div><div class="text-[10px] mt-1">DK ${fmtVi(m.dkMonth, 0)}</div></div>
-                <div class="rounded-xl p-2 text-center text-white" style="background:#27AE60"><div class="text-[10px] font-extrabold uppercase mb-1">NGÀNH ĐẠT</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:#15803D">${m.achievedMonthCount}/${m.totalLkPrograms}</div><div class="text-[10px] mt-1">≈ ${fmtVi(m.conLaiMoiNgay, 1, 100)} tr/ng</div></div>
-                <div class="col-span-2 sm:col-span-1 rounded-xl p-2 text-center text-white" style="background:#E83E8C"><div class="text-[10px] font-extrabold uppercase mb-1">TLPVTC LK</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:#BE185D">${m.tlpvtcMonth > 0 ? fmtPct1(m.tlpvtcMonth) : '—'}</div><div class="text-[10px] mt-1">Trả chậm: ${m.traChamLk !== null ? fmtPct1(m.traChamLk) : '—'}</div></div>
-              </div>
-              <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                <div class="text-white text-xs font-extrabold px-3 py-2" style="background:${bBg}">NGÀNH HÀNG THI ĐUA LŨY KẾ — ST ${m.code}</div>
-                <div class="overflow-x-auto"><table class="w-full border-collapse"><thead><tr class="bg-[#EBF3FA] text-[#0F2942] text-[10px] font-extrabold"><th class="py-2 px-1.5">STT</th><th class="py-2 px-2 text-left">CHƯƠNG TRÌNH</th><th class="py-2 px-1.5">THỰC HIỆN</th><th class="py-2 px-1.5">TARGET</th><th class="py-2 px-1.5">% HT DK</th><th class="py-2 px-1.5">CÒN LẠI</th></tr></thead><tbody>${rowsHtml || '<tr><td colspan="6" class="py-5 text-center text-xs text-slate-400">Gửi 2 ảnh Lũy kế + Thi đua của kho này để AI điền tự động.</td></tr>'}</tbody></table></div>
-              </div>
-            </div>`;
-        } else {
-          const htBg = m.onPace ? '#27AE60' : '#F26C4F';
-          const htFg = m.onPace ? '#15803D' : '#D9534F';
-          const htSub = m.diffToday >= 0 ? `Vượt ${fmtVi(m.diffToday, 1, 100)} tr` : `Thiếu ${fmtVi(Math.abs(m.diffToday), 0)} tr`;
-          const rowsHtml = m.rtRows.map((r, idx) => {
-            const dotCol = r.onPace ? '#16A34A' : (r.nearGoal ? '#D9822B' : '#DC2626');
-            const barCol = r.onPace ? '#10B981' : (r.nearGoal ? '#D9822B' : '#DC2626');
-            const pCls = r.onPace ? 'bg-[#16A34A]' : (r.nearGoal ? 'bg-[#D9822B]' : 'bg-[#DC2626]');
-            const barW = Math.min(100, Math.max(r.htPct > 0 ? 4 : 0, r.htPct));
-            const remHtml = (r.target === 0 && r.actual === 0) ? '<span class="text-slate-400">—</span>' : (r.remToday <= 0 ? `<span class="text-emerald-600 font-extrabold">Vượt ${fmtVi(Math.abs(r.remToday), 2, 100)}</span>` : `<span class="text-rose-600 font-extrabold">${fmtVi(r.remToday, 2, 100)}</span>`);
-            return `
-              <tr class="${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'} border-t border-slate-200">
-                <td class="py-2 px-1.5 text-center text-[11px] text-slate-500">${idx + 1}</td>
-                <td class="py-2 px-2 text-left"><div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full shrink-0" style="background:${dotCol}"></span><span class="text-xs font-bold text-slate-900">${r.name}</span><span class="text-[9px] font-extrabold px-1 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-600">${r.unit}</span></div></td>
-                <td class="py-2 px-1.5 text-center text-xs font-extrabold ${r.actual > 0 ? 'text-slate-900' : 'text-slate-400'}">${fmtVi(r.actual, r.unit === 'SL' ? 0 : 2, 1000)}</td>
-                <td class="py-2 px-1.5 text-center text-xs font-bold">${fmtVi(r.target, r.unit === 'SL' ? 0 : 2, 1000)}</td>
-                <td class="py-2 px-1.5 min-w-[120px]"><div class="flex items-center gap-1.5"><div class="flex-1 h-2 bg-slate-200 rounded-full relative"><div class="h-full rounded-full" style="width:${barW.toFixed(1)}%;background:${barCol}"></div><div class="absolute -top-1 -bottom-1 w-[2px] bg-slate-900" style="left:${Math.min(99, m.tp).toFixed(1)}%"></div></div><span class="${pCls} text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full shrink-0">${fmtPct1(r.htPct)}</span></div></td>
-                <td class="py-2 px-1.5 text-center text-[11px] whitespace-nowrap">${remHtml}</td>
-              </tr>`;
-          }).join('');
-
-          document.getElementById('boardPreview').innerHTML = `
-            <div class="${hCls} text-white text-center px-3 py-3.5">
-              <h3 class="text-sm sm:text-base font-black">REALTIME DOANH THU HÔM NAY — ${m.code} - ${m.name}</h3>
-              <p class="text-[11px] text-sky-100 font-semibold mt-1">${m.dateStr} · Cập nhật ${m.timeStr} · Tiến độ giờ bán ${tpStr}</p>
-            </div>
-            <div class="p-2.5 sm:p-3.5 space-y-3">
-              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                <div class="rounded-xl p-2 text-center text-white" style="background:#F5A623"><div class="text-[10px] font-extrabold uppercase mb-1">DT QĐ HÔM NAY</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:#D97706">${fmtVi(m.dtToday, 0)}</div><div class="text-[10px] mt-1">SSG ${fmtSignedPct(m.ssgToday)}</div></div>
-                <div class="rounded-xl p-2 text-center text-white" style="background:#17A2B8"><div class="text-[10px] font-extrabold uppercase mb-1">TARGET NGÀY</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:#0E7490">${fmtVi(m.targetToday, 0)}</div><div class="text-[10px] mt-1">DK ngày ${fmtVi(m.dkToday, 0)}</div></div>
-                <div class="rounded-xl p-2 text-center text-white" style="background:${htBg}"><div class="text-[10px] font-extrabold uppercase mb-1">% HT NGÀY</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:${htFg}">${fmtPct1(m.htTodayPct)}</div><div class="text-[10px] mt-1">${htSub}</div></div>
-                <div class="rounded-xl p-2 text-center text-white" style="background:#27AE60"><div class="text-[10px] font-extrabold uppercase mb-1">NGÀNH ĐẠT</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:#15803D">${m.achievedTodayCount}/${m.totalRtPrograms}</div><div class="text-[10px] mt-1">${m.nearTodayCount} cận đích</div></div>
-                <div class="col-span-2 sm:col-span-1 rounded-xl p-2 text-center text-white" style="background:#E83E8C"><div class="text-[10px] font-extrabold uppercase mb-1">TLPVTC NGÀY</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:#BE185D">${m.tlpvtcToday > 0 ? fmtPct1(m.tlpvtcToday) : '—'}</div><div class="text-[10px] mt-1">Trả chậm: ${m.traChamToday !== null ? fmtPct1(m.traChamToday) : '—'}</div></div>
-              </div>
-              <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                <div class="text-white text-xs font-extrabold px-3 py-2" style="background:${bBg}">NGÀNH HÀNG THI ĐUA — ST ${m.code}</div>
-                <div class="overflow-x-auto"><table class="w-full border-collapse"><thead><tr class="bg-[#EBF3FA] text-[#0F2942] text-[10px] font-extrabold"><th class="py-2 px-1.5">STT</th><th class="py-2 px-2 text-left">CHƯƠNG TRÌNH</th><th class="py-2 px-1.5">THỰC HIỆN</th><th class="py-2 px-1.5">TARGET NGÀY</th><th class="py-2 px-1.5">% HT NGÀY</th><th class="py-2 px-1.5">CÒN LẠI / VƯỢT</th></tr></thead><tbody>${rowsHtml || '<tr><td colspan="6" class="py-5 text-center text-xs text-slate-400">Gửi 2 ảnh Realtime + Thi đua của kho này để AI điền tự động.</td></tr>'}</tbody></table></div>
-              </div>
-            </div>`;
-        }
-      }
-
-      // =====================================================
-      // TRUE 4K (3840px) CANVAS EXPORT
-      // =====================================================
-      function roundRect(ctx, x, y, w, h, r) {
-        const rad = Math.min(r, w / 2, h / 2);
-        ctx.beginPath();
-        ctx.moveTo(x + rad, y);
-        ctx.arcTo(x + w, y, x + w, y + h, rad);
-        ctx.arcTo(x + w, y + h, x, y + h, rad);
-        ctx.arcTo(x, y + h, x, y, rad);
-        ctx.arcTo(x, y, x + w, y, rad);
-        ctx.closePath();
-      }
-      function drawPill(ctx, cx, cy, text, bgColor, minW = 190, h = 56, fs = 34) {
-        ctx.font = `800 ${fs}px Inter, -apple-system, sans-serif`;
-        const w = Math.max(minW, ctx.measureText(text).width + 52);
-        roundRect(ctx, cx - w / 2, cy - h / 2, w, h, h / 2);
-        ctx.fillStyle = bgColor; ctx.fill();
-        ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(text, cx, cy + 2);
-      }
-
-      function render4KCanvas() {
-        const W = 3840, padX = 64, tableW = W - padX * 2;
-        const FONT = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-        const m = calcStoreMetrics(currentStore());
-        const isDMX = /^(ĐM|DM)/i.test(m.channel);
-        const isLuyKe = activeModule === 'luyke';
-        const isStaff = activeModule === 'staff';
-
-        if (isStaff) {
-          const isStLK = m.staffPeriod === 'luyke';
-          const tpStr = fmtPct1(m.tp);
           const rows = m.staffRows || [];
-          const hasComp = m.staffProgNames && m.staffProgNames.length > 0;
-          const headerH = 260, kpiH = 310, legendH = 74, rowH = 124, footerH = 120;
-          const table1H = 92 + 96 + Math.max(1, rows.length) * rowH;
-          const compRowH = 110;
-          const table2H = hasComp ? (92 + 96 + Math.max(1, rows.length) * compRowH) : 0;
-          const H = headerH + 56 + kpiH + 40 + legendH + 30 + table1H + (hasComp ? 48 + table2H : 0) + 48 + footerH + 64;
+          const nvCount = Math.max(1, rows.length);
+          const storeTgtDisplay = isStLK ? m.targetMonth : m.targetToday;
+          const formulaPill = `Target ${isStLK ? 'Tháng' : 'Ngày'}: ${fmtVi(storeTgtDisplay, 0)} Tr · Target NV = ⌈${fmtVi(storeTgtDisplay, 0)} ÷ ${nvCount} NV⌉ = ${fmtVi(m.staffAvgTarget, 0)} Tr`;
+          const progNames = (m.staffProgNames || []).filter(pName => {
+            if (!staffOnlyWeakFilter) return true;
+            return rows.some(r => { const p = r.progMap[pName]; return !p || !p.pass; });
+          });
+
+          const sec1HeaderH = 110, sec1ThH = 100, sec1RowH = 112;
+          const sec1H = sec1HeaderH + sec1ThH + Math.max(1, rows.length) * sec1RowH;
+
+          const sec2BannerH = 128, sec2InfoH = 74, sec2ThH = 132, sec2RowH = 92;
+          const sec2H = sec2BannerH + sec2InfoH + sec2ThH + (1 + progNames.length) * sec2RowH;
+
+          const footerH = 110;
+          const H = 64 + sec1H + 56 + sec2H + 48 + footerH + 64;
 
           const canvas = document.getElementById('exportCanvas');
           canvas.width = W; canvas.height = H;
           const ctx = canvas.getContext('2d');
 
           ctx.fillStyle = '#F4F7FA'; ctx.fillRect(0, 0, W, H);
-          const grad = ctx.createLinearGradient(0, 0, W, headerH);
-          if (isDMX) { grad.addColorStop(0, '#0F766E'); grad.addColorStop(0.55, '#0D9488'); grad.addColorStop(1, '#0E7490'); }
-          else { grad.addColorStop(0, '#0072BC'); grad.addColorStop(0.55, '#0095E8'); grad.addColorStop(1, '#0077C8'); }
-          ctx.fillStyle = grad; ctx.fillRect(0, 0, W, headerH);
 
-          ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.font = `800 72px ${FONT}`;
-          ctx.fillText(`SỨC KHỎE NHÂN VIÊN — ${m.code} - ${m.name}`, W / 2, 102);
-          ctx.fillStyle = '#E0F2FE'; ctx.font = `600 46px ${FONT}`;
-          ctx.fillText(isStLK
-            ? `${m.dateStr}  ·  Lũy kế ${m.elapsed}/${m.total} ngày  ·  ${rows.length} nhân sự (đã loại N/A)`
-            : `${m.dateStr}  ·  Cập nhật ${m.timeStr}  ·  Tiến độ ${tpStr}  ·  ${rows.length} nhân sự`, W / 2, 188);
-
-          let curY = headerH + 56;
-          const kpis = [
-            { title: 'TỔNG NHÂN SỰ', value: `${rows.length} NV`, sub: 'Loại trừ N/A', bg: '#0284C7', fg: '#0369A1' },
-            { title: 'TỔNG DT NHÂN VIÊN', value: fmtVi(m.staffTotalDt, 0), sub: 'triệu đồng', bg: '#F5A623', fg: '#D97706' },
-            { title: 'TARGET / NHÂN VIÊN', value: fmtVi(m.staffAvgTarget, 0), sub: isStLK ? 'Target tháng TB' : 'Target ngày TB', bg: '#17A2B8', fg: '#0E7490' },
-            { title: 'NHÂN VIÊN ĐẠT', value: `${m.staffAchievedCount} / ${rows.length}`, sub: `${m.staffNearCount} cận đích`, bg: '#27AE60', fg: '#15803D' },
-            { title: 'TOP 1 DOANH THU', value: m.staffTop1 ? m.staffTop1.name.split(' ').slice(-2).join(' ') : '—', sub: m.staffTop1 ? `Đạt ${fmtPct1(m.staffTop1.htPct)}` : '—', bg: '#E83E8C', fg: '#BE185D', smallVal: true }
-          ];
-          const gap = 40, cardW = (tableW - gap * 4) / 5;
-          kpis.forEach((k, idx) => {
-            const x = padX + idx * (cardW + gap);
-            roundRect(ctx, x, curY, cardW, kpiH, 32); ctx.fillStyle = k.bg; ctx.fill();
-            ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.font = `700 32px ${FONT}`; ctx.fillText(k.title, x + cardW / 2, curY + 46);
-            roundRect(ctx, x + 36, curY + 84, cardW - 72, 138, 24); ctx.fillStyle = '#FFFFFF'; ctx.fill();
-            ctx.fillStyle = k.fg; ctx.font = `800 ${k.smallVal ? 54 : 82}px ${FONT}`; ctx.fillText(k.value, x + cardW / 2, curY + 155);
-            ctx.fillStyle = '#FFFFFF'; ctx.font = `600 32px ${FONT}`; ctx.fillText(k.sub, x + cardW / 2, curY + 266);
-          });
-
-          curY += kpiH + 40;
-          let lx = padX + 12; const ly = curY + legendH / 2;
-          ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = `600 34px ${FONT}`;
-          [{ c: '#16A34A', t: isStLK ? 'Đạt ≥ 100%' : `Đạt (≥ ${tpStr})` }, { c: '#D9822B', t: 'Cận đích (80%–<100%)' }, { c: '#DC2626', t: 'Dưới 80%' }].forEach(it => {
-            ctx.beginPath(); ctx.arc(lx + 14, ly, 14, 0, Math.PI * 2); ctx.fillStyle = it.c; ctx.fill();
-            ctx.fillStyle = '#334155'; ctx.fillText(it.t, lx + 42, ly + 1);
-            lx += 42 + ctx.measureText(it.t).width + 64;
-          });
-
-          // Table 1: Staff Revenue Leaderboard
-          curY += legendH + 30;
+          // ---- SECTION 1: TỔNG HỢP THI ĐUA & DOANH THU ----
+          let curY = 64;
           ctx.save();
-          roundRect(ctx, padX, curY, tableW, table1H, 28); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.clip();
-          ctx.fillStyle = isDMX ? '#0F766E' : '#005A9C'; ctx.fillRect(padX, curY, tableW, 92);
-          ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'left'; ctx.font = `800 46px ${FONT}`;
-          ctx.fillText(`BẢNG XẾP HẠNG DOANH THU NHÂN VIÊN — ST ${m.code} - ${m.name}`, padX + 48, curY + 48);
+          roundRect(ctx, padX, curY, tableW, sec1H, 28); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.clip();
 
-          const thY = curY + 92;
-          ctx.fillStyle = '#EBF3FA'; ctx.fillRect(padX, thY, tableW, 96);
-          const cols = [150, 960, 380, 420, 380, 942, 480];
-          const hdrs = ['HẠNG', 'NHÂN VIÊN (MNV)', 'THỰC HIỆN', isStLK ? 'DỰ KIẾN THÁNG' : 'DỰ KIẾN NGÀY', 'TARGET NV', '% HOÀN THÀNH', 'CÒN LẠI / VƯỢT'];
+          // White top header bar + amber formula pill
+          ctx.fillStyle = '#FFFFFF'; ctx.fillRect(padX, curY, tableW, sec1HeaderH);
+          ctx.fillStyle = '#0F172A'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          ctx.font = `900 44px ${FONT}`;
+          ctx.fillText(`1. TỔNG HỢP THI ĐUA & DOANH THU ${isStLK ? 'LŨY KẾ' : 'REALTIME'} NHÂN VIÊN (BC DT)`, padX + 40, curY + sec1HeaderH / 2);
+
+          ctx.font = `800 32px ${FONT}`;
+          const pillW = ctx.measureText(formulaPill).width + 64;
+          roundRect(ctx, padX + tableW - pillW - 36, curY + 24, pillW, 62, 16);
+          ctx.fillStyle = '#FFFBEB'; ctx.fill();
+          ctx.strokeStyle = '#FDE68A'; ctx.lineWidth = 3; ctx.stroke();
+          ctx.fillStyle = '#92400E'; ctx.textAlign = 'center';
+          ctx.fillText(formulaPill, padX + tableW - pillW / 2 - 36, curY + 56);
+
+          // Dark navy table header
+          const s1ThY = curY + sec1HeaderH;
+          ctx.fillStyle = '#0F172A'; ctx.fillRect(padX, s1ThY, tableW, sec1ThH);
+          const s1Cols = [160, 740, 210, 210, 320, 340, 310, 512, 300, 290, 320];
+          const s1Hdrs = ['HẠNG', 'MÃ NV - HỌ VÀ TÊN', 'KHO', 'SL BÁN', `DT QĐ ${isStLK ? 'LK' : 'NGÀY'}`, 'TARGET NV', 'DT DỰ KIẾN', '% HT TARGET', 'DT TRẢ CHẬM', '% TRẢ CHẬM', '% MÔN ĐẠT'];
           let hx = padX;
-          hdrs.forEach((h, i) => { ctx.fillStyle = '#0F2942'; ctx.font = `800 32px ${FONT}`; ctx.textAlign = i === 1 ? 'left' : 'center'; ctx.fillText(h, i === 1 ? hx + 36 : hx + cols[i] / 2, thY + 48); hx += cols[i]; });
+          s1Hdrs.forEach((h, i) => {
+            ctx.fillStyle = '#FFFFFF'; ctx.font = `800 28px ${FONT}`;
+            ctx.textAlign = i === 1 ? 'left' : 'center';
+            ctx.fillText(h, i === 1 ? hx + 28 : hx + s1Cols[i] / 2, s1ThY + sec1ThH / 2);
+            hx += s1Cols[i];
+          });
 
-          const bodyY = thY + 96;
+          const s1BodyY = s1ThY + sec1ThH;
           rows.forEach((r, idx) => {
-            const ry = bodyY + idx * rowH, cy = ry + rowH / 2;
-            ctx.fillStyle = idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC'; ctx.fillRect(padX, ry, tableW, rowH);
+            const ry = s1BodyY + idx * sec1RowH, cy = ry + sec1RowH / 2;
+            ctx.fillStyle = idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC'; ctx.fillRect(padX, ry, tableW, sec1RowH);
             ctx.fillStyle = '#E2E8F0'; ctx.fillRect(padX, ry, tableW, 2);
             let x = padX;
-            ctx.textAlign = 'center'; ctx.fillStyle = idx === 0 ? '#D97706' : '#475569'; ctx.font = `800 40px ${FONT}`;
-            ctx.fillText(String(idx + 1), x + cols[0] / 2, cy); x += cols[0];
+            const rk = idx === 0 ? '#1' : (idx === 1 ? '#2' : (idx === 2 ? '#3' : `#${idx + 1}`));
+            ctx.textAlign = 'center'; ctx.fillStyle = idx < 3 ? '#D97706' : '#475569'; ctx.font = `900 36px ${FONT}`;
+            ctx.fillText(rk, x + s1Cols[0] / 2, cy); x += s1Cols[0];
 
-            const dc = r.onPace ? '#16A34A' : (r.nearGoal ? '#D9822B' : '#DC2626');
-            ctx.beginPath(); ctx.arc(x + 30, cy, 12, 0, Math.PI * 2); ctx.fillStyle = dc; ctx.fill();
-            ctx.textAlign = 'left'; ctx.fillStyle = '#0F172A'; ctx.font = `800 40px ${FONT}`;
-            ctx.fillText(r.name, x + 58, cy - 16);
-            ctx.fillStyle = '#64748B'; ctx.font = `600 28px ${FONT}`;
-            ctx.fillText(`MNV: ${r.id}${r.totalProgCount ? `  ·  Thi đua đạt: ${r.passProgCount}/${r.totalProgCount}` : ''}`, x + 58, cy + 26);
-            x += cols[1];
+            ctx.textAlign = 'left'; ctx.fillStyle = '#0F172A'; ctx.font = `800 36px ${FONT}`;
+            ctx.fillText(`${r.id} - ${r.name}`, x + 28, cy); x += s1Cols[1];
 
-            ctx.textAlign = 'center'; ctx.fillStyle = '#15803D'; ctx.font = `800 42px ${FONT}`;
-            ctx.fillText(fmtVi(r.dtActual, 1, 100), x + cols[2] / 2, cy); x += cols[2];
-            ctx.fillStyle = '#0369A1'; ctx.fillText(fmtVi(r.dtProj, 1, 100), x + cols[3] / 2, cy); x += cols[3];
-            ctx.fillStyle = '#334155'; ctx.fillText(fmtVi(r.dtTarget, 1, 100), x + cols[4] / 2, cy); x += cols[4];
+            ctx.textAlign = 'center'; ctx.fillStyle = '#334155'; ctx.font = `700 34px ${FONT}`;
+            ctx.fillText(String(m.code), x + s1Cols[2] / 2, cy); x += s1Cols[2];
+            ctx.fillText(fmtVi(r.slBan, 0), x + s1Cols[3] / 2, cy); x += s1Cols[3];
 
-            const bx = x + 32, bw = cols[5] - 280, bh = 34;
+            ctx.fillStyle = '#0369A1'; ctx.font = `800 38px ${FONT}`;
+            ctx.fillText(fmtVi(r.dtActual, 1, 10000), x + s1Cols[4] / 2, cy); x += s1Cols[4];
+
+            ctx.fillStyle = '#334155'; ctx.font = `700 36px ${FONT}`;
+            ctx.fillText(fmtVi(r.dtTarget, 0), x + s1Cols[5] / 2, cy); x += s1Cols[5];
+
+            ctx.fillStyle = '#0F172A'; ctx.font = `800 38px ${FONT}`;
+            ctx.fillText(fmtVi(r.dtProj, 1, 10000), x + s1Cols[6] / 2, cy); x += s1Cols[6];
+
+            const bx = x + 24, bw = s1Cols[7] - 180, bh = 28;
+            const barCol = r.onPace ? '#10B981' : (r.nearGoal ? '#F59E0B' : '#E11D48');
             roundRect(ctx, bx, cy - bh / 2, bw, bh, bh / 2); ctx.fillStyle = '#E2E8F0'; ctx.fill();
-            const fp = Math.min(100, Math.max(r.htPct > 0 ? 3 : 0, r.htPct));
-            if (fp > 0) { roundRect(ctx, bx, cy - bh / 2, (bw * fp) / 100, bh, bh / 2); ctx.fillStyle = dc; ctx.fill(); }
-            drawPill(ctx, bx + bw + 124, cy, fmtPct1(r.htPct), dc, 196, 54, 34); x += cols[5];
+            const fp = Math.min(100, Math.max(r.htPct > 0 ? 4 : 0, r.htPct));
+            if (fp > 0) { roundRect(ctx, bx, cy - bh / 2, (bw * fp) / 100, bh, bh / 2); ctx.fillStyle = barCol; ctx.fill(); }
+            ctx.fillStyle = '#0F172A'; ctx.textAlign = 'left'; ctx.font = `800 34px ${FONT}`;
+            ctx.fillText(fmtPct1(r.htPct), bx + bw + 18, cy); x += s1Cols[7];
 
-            const isPassRem = isStLK ? (r.htPct >= 100) : (r.remVal <= 0);
-            ctx.fillStyle = isPassRem ? '#16A34A' : '#DC2626'; ctx.font = `800 40px ${FONT}`;
-            ctx.fillText(isStLK ? (r.htPct >= 100 ? 'Đạt' : fmtVi(r.remVal, 1, 100)) : (r.remVal <= 0 ? `Vượt ${fmtVi(Math.abs(r.remVal), 1, 100)}` : fmtVi(r.remVal, 1, 100)), x + cols[6] / 2, cy);
+            ctx.textAlign = 'center'; ctx.fillStyle = '#334155'; ctx.font = `700 36px ${FONT}`;
+            ctx.fillText(fmtVi(r.dtTraCham, 1, 10000), x + s1Cols[8] / 2, cy); x += s1Cols[8];
+            ctx.fillStyle = '#0369A1'; ctx.font = `700 36px ${FONT}`;
+            ctx.fillText(fmtPct1(r.traChamPct), x + s1Cols[9] / 2, cy); x += s1Cols[9];
+
+            drawPill(ctx, x + s1Cols[10] / 2, cy, fmtPct1(r.progPassPct), r.progPassPct >= 50 ? '#16A34A' : '#D97706', 160, 48, 30);
           });
           ctx.restore();
-          roundRect(ctx, padX, curY, tableW, table1H, 28); ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 3; ctx.stroke();
+          roundRect(ctx, padX, curY, tableW, sec1H, 28); ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 3; ctx.stroke();
 
-          // Table 2: Staff Competitions (Unified, NO main/secondary split)
-          if (hasComp) {
-            curY += table1H + 48;
-            ctx.save();
-            roundRect(ctx, padX, curY, tableW, table2H, 28); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.clip();
-            ctx.fillStyle = isDMX ? '#0F766E' : '#005A9C'; ctx.fillRect(padX, curY, tableW, 92);
-            ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'left'; ctx.font = `800 46px ${FONT}`;
-            ctx.fillText(`THI ĐUA NGÀNH HÀNG THEO NHÂN VIÊN — ST ${m.code} (GỘP CHUNG)`, padX + 48, curY + 48);
+          // ---- SECTION 2: MA TRẬN CHI TIẾT NGÀNH HÀNG THI ĐUA ----
+          curY += sec1H + 56;
+          ctx.save();
+          roundRect(ctx, padX, curY, tableW, sec2H, 28); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.clip();
 
-            const t2hY = curY + 92;
-            ctx.fillStyle = '#EBF3FA'; ctx.fillRect(padX, t2hY, tableW, 96);
-            ctx.fillStyle = '#0F2942'; ctx.font = `800 32px ${FONT}`; ctx.textAlign = 'left';
-            ctx.fillText('NHÂN VIÊN', padX + 40, t2hY + 48);
-            ctx.fillText('CHI TIẾT NGÀNH HÀNG THI ĐUA (THỰC HIỆN / TARGET · % HT)', padX + 860, t2hY + 48);
+          ctx.fillStyle = '#0F172A'; ctx.fillRect(padX, curY, tableW, sec2BannerH);
+          ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          ctx.font = `900 44px ${FONT}`;
+          ctx.fillText('2. MA TRẬN CHI TIẾT TỪNG NGÀNH HÀNG THI ĐUA (SHEET BÁO CÁO)', padX + 40, curY + 48);
+          ctx.fillStyle = '#CBD5E1'; ctx.font = `500 30px ${FONT}`;
+          ctx.fillText('Đối chiếu Thực hiện · Dự kiến · Đánh giá TỐT / YẾU của từng nhân viên (Gộp chung tất cả ngành hàng)', padX + 40, curY + 96);
 
-            const t2bY = t2hY + 96;
-            rows.forEach((r, idx) => {
-              const ry = t2bY + idx * compRowH, cy = ry + compRowH / 2;
-              ctx.fillStyle = idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC'; ctx.fillRect(padX, ry, tableW, compRowH);
-              ctx.fillStyle = '#E2E8F0'; ctx.fillRect(padX, ry, tableW, 2);
-              ctx.textAlign = 'left'; ctx.fillStyle = '#0F172A'; ctx.font = `800 36px ${FONT}`;
-              ctx.fillText(r.name, padX + 40, cy - 14);
-              ctx.fillStyle = '#0369A1'; ctx.font = `700 28px ${FONT}`;
-              ctx.fillText(`Đạt ${r.passProgCount}/${r.totalProgCount} ngành`, padX + 40, cy + 24);
-              const summaryTxt = (r.progs || []).map(p => `${p.name}: ${fmtVi(p.actual, p.unit === 'SL' ? 0 : 1, 100)}/${fmtVi(p.target, p.unit === 'SL' ? 0 : 1, 100)} (${fmtPct1(p.htPct)})`).join('  ·  ') || 'Chưa có số liệu thi đua';
-              ctx.fillStyle = '#334155'; ctx.font = `600 30px ${FONT}`;
-              ctx.fillText(summaryTxt.slice(0, 145) + (summaryTxt.length > 145 ? '...' : ''), padX + 860, cy);
+          const infoY = curY + sec2BannerH;
+          ctx.fillStyle = '#F8FAFC'; ctx.fillRect(padX, infoY, tableW, sec2InfoH);
+          ctx.fillStyle = '#334155'; ctx.font = `700 30px ${FONT}`;
+          ctx.fillText(`Đang hiển thị ma trận ngành hàng kho: ${m.code} - ${m.name} (${rows.length} NV · ${progNames.length} ngành hàng)`, padX + 40, infoY + sec2InfoH / 2);
+
+          const mThY = infoY + sec2InfoH;
+          const nameColW = 760, tgtColW = 240;
+          const empColW = (tableW - nameColW - tgtColW) / nvCount;
+          const subW = empColW / 3;
+
+          ctx.fillStyle = '#1E293B'; ctx.fillRect(padX, mThY, tableW, 74);
+          ctx.fillStyle = '#F1F5F9'; ctx.fillRect(padX + nameColW + tgtColW, mThY + 74, tableW - nameColW - tgtColW, 58);
+          ctx.fillStyle = '#FFFFFF'; ctx.font = `800 30px ${FONT}`; ctx.textAlign = 'left';
+          ctx.fillText('Ngành Hàng Thi Đua', padX + 32, mThY + sec2ThH / 2);
+          ctx.textAlign = 'center';
+          ctx.fillText('Target NV', padX + nameColW + tgtColW / 2, mThY + sec2ThH / 2);
+
+          rows.forEach((r, idx) => {
+            const ex = padX + nameColW + tgtColW + idx * empColW;
+            ctx.fillStyle = '#334155'; ctx.fillRect(ex, mThY, 2, 74);
+            ctx.fillStyle = '#FFFFFF'; ctx.font = `800 ${nvCount > 6 ? 24 : 28}px ${FONT}`; ctx.textAlign = 'center';
+            const shortName = nvCount > 6 ? `${r.id} - ${r.name.split(' ').slice(-2).join(' ')}` : `${r.id} - ${r.name}`;
+            ctx.fillText(shortName, ex + empColW / 2, mThY + 37);
+
+            ctx.fillStyle = '#CBD5E1'; ctx.fillRect(ex, mThY + 74, 2, 58);
+            ctx.fillStyle = '#475569'; ctx.font = `800 24px ${FONT}`;
+            ctx.fillText('TH', ex + subW * 0.5, mThY + 103);
+            ctx.fillText('DK', ex + subW * 1.5, mThY + 103);
+            ctx.fillText('ĐG', ex + subW * 2.5, mThY + 103);
+          });
+
+          // Row 1: DOANH THU QUY ĐỔI
+          let mRowY = mThY + sec2ThH;
+          const drawMatrixRow = (label, tgtVal, cellDataList, bgHex, isBoldRow) => {
+            const cy = mRowY + sec2RowH / 2;
+            ctx.fillStyle = bgHex; ctx.fillRect(padX, mRowY, tableW, sec2RowH);
+            ctx.fillStyle = '#E2E8F0'; ctx.fillRect(padX, mRowY, tableW, 2);
+            ctx.textAlign = 'left'; ctx.fillStyle = '#0F172A'; ctx.font = `${isBoldRow ? 900 : 700} 32px ${FONT}`;
+            ctx.fillText(label, padX + 32, cy);
+            ctx.textAlign = 'center'; ctx.fillStyle = '#0369A1'; ctx.font = `800 32px ${FONT}`;
+            ctx.fillText(fmtVi(tgtVal, 1, 10000), padX + nameColW + tgtColW / 2, cy);
+
+            cellDataList.forEach((c, idx) => {
+              const ex = padX + nameColW + tgtColW + idx * empColW;
+              ctx.fillStyle = '#E2E8F0'; ctx.fillRect(ex, mRowY, 2, sec2RowH);
+              const fs = nvCount > 6 ? 26 : 30;
+              ctx.textAlign = 'center';
+              ctx.fillStyle = '#0F172A'; ctx.font = `800 ${fs}px ${FONT}`;
+              ctx.fillText(fmtVi(c.th, 1, 10000), ex + subW * 0.5, cy);
+              ctx.fillStyle = '#64748B'; ctx.font = `600 ${fs}px ${FONT}`;
+              ctx.fillText(fmtVi(c.dk, 1, 10000), ex + subW * 1.5, cy);
+              ctx.fillStyle = c.good ? '#16A34A' : '#DC2626'; ctx.font = `900 ${fs - 2}px ${FONT}`;
+              ctx.fillText(c.good ? 'TỐT' : 'YẾU', ex + subW * 2.5, cy);
             });
-            ctx.restore();
-            roundRect(ctx, padX, curY, tableW, table2H, 28); ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 3; ctx.stroke();
-            curY += table2H + 48;
-          } else {
-            curY += table1H + 48;
-          }
+            mRowY += sec2RowH;
+          };
 
+          drawMatrixRow(
+            '1. DOANH THU QUY ĐỔI',
+            m.staffAvgTarget,
+            rows.map(r => ({ th: r.dtActual, dk: r.dtProj, good: r.onPace })),
+            '#F0F9FF',
+            true
+          );
+
+          progNames.forEach((pName, pIdx) => {
+            const sampleP = rows.map(r => r.progMap[pName]).find(Boolean);
+            const tgtNv = sampleP ? sampleP.target : 0;
+            drawMatrixRow(
+              `${pIdx + 1}. ${pName}`,
+              tgtNv,
+              rows.map(r => {
+                const p = r.progMap[pName] || { actual: 0, proj: 0, pass: false };
+                return { th: p.actual, dk: p.proj, good: p.pass };
+              }),
+              pIdx % 2 === 0 ? '#FFFFFF' : '#F8FAFC',
+              false
+            );
+          });
+
+          ctx.restore();
+          roundRect(ctx, padX, curY, tableW, sec2H, 28); ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 3; ctx.stroke();
+
+          curY += sec2H + 48;
           roundRect(ctx, padX, curY, tableW, footerH, 20); ctx.fillStyle = '#E2E8F0'; ctx.fill();
-          ctx.fillStyle = '#475569'; ctx.textAlign = 'left'; ctx.font = `500 31px ${FONT}`;
-          ctx.fillText(`Kho ${m.code} (${m.name}) · ${m.cluster} · Sức khỏe NV (${rows.length} nhân sự, loại trừ N/A) · Dự kiến = (TH/Ngày bán)×Tổng ngày · 4K (3840px).`, padX + 40, curY + 60);
+          ctx.fillStyle = '#475569'; ctx.textAlign = 'left'; ctx.font = `500 30px ${FONT}`;
+          ctx.fillText(`Kho ${m.code} (${m.name}) · ${m.cluster} · Cập nhật ${m.dateStr} lúc ${m.timeStr} · ${rows.length} nhân sự (đã loại N/A) · 4K (3840px).`, padX + 40, curY + 55);
           return canvas;
         }
         const rows = isLuyKe ? m.lkRows : m.rtRows;
