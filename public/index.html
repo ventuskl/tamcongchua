@@ -758,7 +758,7 @@
           const url = URL.createObjectURL(file);
           img.onload = () => {
             URL.revokeObjectURL(url);
-            const maxW = 1200;
+            const maxW = 1600;
             const scale = img.width > maxW ? (maxW / img.width) : 1;
             const w = Math.round(img.width * scale);
             const h = Math.round(img.height * scale);
@@ -883,46 +883,78 @@
             if (!data) throw new Error(lastGMsg || 'Tất cả model AI đều đang bận. Bấm Đọc lại sau vài giây.');
           }
 
+          // Helper: parse both JS numbers and Vietnamese/English numeric strings ("85,5", "1.234,5", "55.3%")
+          const parseNumVi = (v) => {
+            if (v === null || v === undefined || v === '') return null;
+            if (typeof v === 'number') return isNaN(v) ? null : v;
+            let s = String(v).trim().replace(/[%\s]/g, '').replace(/tr$/i, '');
+            if (!s || s === '-' || s === '—') return null;
+            if (s.includes('.') && s.includes(',')) {
+              s = s.replace(/\./g, '').replace(',', '.');
+            } else if (s.includes(',')) {
+              s = s.replace(',', '.');
+            }
+            const n = parseFloat(s);
+            return isNaN(n) ? null : n;
+          };
+
+          if (Array.isArray(data)) data = data[0] || {};
           // Apply data cleanly
           if (data.dateStr) st.dateStr = data.dateStr;
           if (data.timeStr) st.timeStr = data.timeStr;
           let revHit = 0;
           let staffHit = 0;
+          let staffProgTotal = 0;
           if (isStaff) {
-            if (typeof data.elapsedDays === 'number') st.elapsedDays = data.elapsedDays;
-            if (typeof data.totalDays === 'number') st.totalDays = data.totalDays;
-            const normS = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/\s+/g, ' ').trim();
-            if (Array.isArray(data.staff) && data.staff.length > 0) {
+            const ed = parseNumVi(data.elapsedDays);
+            const td = parseNumVi(data.totalDays);
+            if (ed !== null) st.elapsedDays = ed;
+            if (td !== null) st.totalDays = td;
+            const normS = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+            const rawStaffArr = Array.isArray(data.staff) ? data.staff : (Array.isArray(data.employees) ? data.employees : (Array.isArray(data.nhanVien) ? data.nhanVien : []));
+            if (rawStaffArr.length > 0) {
               if (!Array.isArray(st.staffList)) st.staffList = [];
-              data.staff.forEach(item => {
-                const rawId = String(item.id || '').trim();
-                const rawName = String(item.name || '').trim();
+              rawStaffArr.forEach(item => {
+                const rawId = String(item.id || item.maNV || item.empId || '').replace(/\.0$/, '').trim();
+                const rawName = String(item.name || item.tenNV || item.hoTen || '').trim();
                 const nLow = normS(rawName);
                 const idLow = rawId.toLowerCase();
-                if (!rawName || idLow === 'n/a' || nLow === 'n/a' || nLow.includes('chua phan bo') || nLow.includes('tong sieu thi') || nLow === 'khac') {
+                if ((!rawName && !rawId) || idLow === 'n/a' || nLow === 'n a' || nLow === 'na' || nLow.includes('chua phan bo') || nLow.includes('tong sieu thi') || nLow === 'tong' || nLow === 'khac') {
                   return; // Exclude N/A & unassigned
                 }
-                let targetEmp = st.staffList.find(e => (rawId && String(e.id) === rawId) || (normS(e.name) === nLow));
-                if (!targetEmp) {
-                  targetEmp = st.staffList.find(e => nLow && normS(e.name).includes(nLow));
+                let targetEmp = st.staffList.find(e => (rawId && String(e.id) === rawId) || (nLow && normS(e.name) === nLow));
+                if (!targetEmp && nLow) {
+                  targetEmp = st.staffList.find(e => normS(e.name).includes(nLow) || nLow.includes(normS(e.name)));
+                }
+                if (!targetEmp && nLow) {
+                  const last2 = nLow.split(' ').slice(-2).join(' ');
+                  if (last2.length >= 4) targetEmp = st.staffList.find(e => normS(e.name).endsWith(last2));
                 }
                 if (!targetEmp) {
-                  targetEmp = { id: rawId || ('NV' + (st.staffList.length + 1)), name: rawName, role: 'Nhân Viên', dtActual: 0, dtTarget: 0, traChamPct: null, tlpvtcPct: null, programs: [] };
+                  targetEmp = { id: rawId || ('NV' + (st.staffList.length + 1)), name: rawName || rawId, role: 'Nhân Viên', slBan: 0, dtActual: 0, dtTarget: 0, dtTraCham: 0, traChamPct: null, tlpvtcPct: null, programs: [] };
                   st.staffList.push(targetEmp);
                 }
-                if (typeof item.slBan === 'number') targetEmp.slBan = item.slBan;
-                if (typeof item.dtActual === 'number') targetEmp.dtActual = item.dtActual;
-                if (typeof item.dtTarget === 'number' && item.dtTarget > 0) targetEmp.dtTarget = item.dtTarget;
-                if (typeof item.dtTraCham === 'number') targetEmp.dtTraCham = item.dtTraCham;
-                if (typeof item.traChamPct === 'number') targetEmp.traChamPct = item.traChamPct;
-                if (typeof item.tlpvtcPct === 'number') targetEmp.tlpvtcPct = item.tlpvtcPct;
-                if (Array.isArray(item.programs) && item.programs.length > 0) {
-                  targetEmp.programs = item.programs.map(p => ({
-                    name: String(p.name || 'Ngành hàng').trim(),
+                const slB = parseNumVi(item.slBan ?? item.sl ?? item.soLuong);
+                const dtA = parseNumVi(item.dtActual ?? item.dtQuyDoi ?? item.doanhThu ?? item.dt);
+                const dtT = parseNumVi(item.dtTarget ?? item.target);
+                const dtTC = parseNumVi(item.dtTraCham ?? item.traCham);
+                const tcPct = parseNumVi(item.traChamPct ?? item.tyLeTraCham);
+                const tlPct = parseNumVi(item.tlpvtcPct ?? item.tlpvtc);
+                if (slB !== null) targetEmp.slBan = slB;
+                if (dtA !== null) targetEmp.dtActual = dtA;
+                if (dtT !== null && dtT > 0) targetEmp.dtTarget = dtT;
+                if (dtTC !== null) targetEmp.dtTraCham = dtTC;
+                if (tcPct !== null) targetEmp.traChamPct = tcPct;
+                if (tlPct !== null) targetEmp.tlpvtcPct = tlPct;
+                const pList = Array.isArray(item.programs) ? item.programs : (Array.isArray(item.thiDua) ? item.thiDua : []);
+                if (pList.length > 0) {
+                  targetEmp.programs = pList.map(p => ({
+                    name: String(p.name || p.ten || 'Ngành hàng').trim(),
                     unit: String(p.unit || 'DT').toUpperCase() === 'SL' ? 'SL' : 'DT',
-                    actual: Number(p.actual) || 0,
-                    target: Number(p.target) || 0
+                    actual: parseNumVi(p.actual ?? p.thucHien ?? p.th) || 0,
+                    target: parseNumVi(p.target ?? p.chiTieu) || 0
                   }));
+                  staffProgTotal += targetEmp.programs.length;
                 }
                 staffHit++;
               });
@@ -967,7 +999,13 @@
           renderPreview();
           setTimeout(() => loadWrap.classList.add('hidden'), 350);
           if (isStaff) {
-            showToast(`Kho ${st.code}: AI đã cập nhật số liệu cho ${staffHit} nhân viên (đã loại N/A)!`);
+            if (staffHit === 0) {
+              errWrap.classList.remove('hidden');
+              document.getElementById('aiErrorText').textContent = 'AI đã đọc ảnh nhưng không trích xuất được dòng nhân viên nào. Hãy chụp ảnh rõ nét hơn (có cột Tên/Mã NV và Doanh thu) rồi bấm Đọc lại.';
+              showToast('Chưa đọc được dòng nhân viên nào từ ảnh!');
+            } else {
+              showToast(`Kho ${st.code}: AI đã cập nhật ${staffHit} NV${staffProgTotal > 0 ? ` (+ ${staffProgTotal} chỉ số thi đua)` : ''}!`);
+            }
           } else {
             showToast(`Kho ${st.code}: AI đã cập nhật ${revHit > 0 ? 'Doanh thu' : ''}${revHit > 0 && progHit > 0 ? ' + ' : ''}${progHit > 0 ? progHit + ' ngành Thi đua' : ''}!`);
           }
