@@ -132,14 +132,18 @@
 
         <!-- Report Mode Tabs -->
         <div class="pt-1 border-t border-slate-100">
-          <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
-            <button type="button" data-module="luyke" class="module-tab-btn tap-btn rounded-lg py-2 px-2 text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition">
-              <i data-lucide="calendar-range" class="w-4 h-4 shrink-0"></i>
-              <span>Lũy kế + Thi đua</span>
+          <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
+            <button type="button" data-module="luyke" class="module-tab-btn tap-btn rounded-lg py-2 px-1.5 text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1 transition">
+              <i data-lucide="calendar-range" class="w-3.5 h-3.5 shrink-0"></i>
+              <span class="truncate">Lũy kế + TĐ</span>
             </button>
-            <button type="button" data-module="realtime" class="module-tab-btn tap-btn rounded-lg py-2 px-2 text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition">
-              <i data-lucide="activity" class="w-4 h-4 shrink-0"></i>
-              <span>Realtime + Thi đua</span>
+            <button type="button" data-module="realtime" class="module-tab-btn tap-btn rounded-lg py-2 px-1.5 text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1 transition">
+              <i data-lucide="activity" class="w-3.5 h-3.5 shrink-0"></i>
+              <span class="truncate">Realtime + TĐ</span>
+            </button>
+            <button type="button" data-module="staff" class="module-tab-btn tap-btn rounded-lg py-2 px-1.5 text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1 transition">
+              <i data-lucide="users" class="w-3.5 h-3.5 shrink-0"></i>
+              <span class="truncate">Sức khỏe NV</span>
             </button>
           </div>
         </div>
@@ -283,6 +287,27 @@
           </div>
         </div>
 
+        <div id="fieldsStaff" class="hidden space-y-2.5">
+          <div class="bg-indigo-50/80 border border-indigo-200 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-extrabold text-indigo-900">Kỳ báo cáo NV:</span>
+              <select id="edStaffPeriod" class="rounded-lg border border-indigo-300 bg-white px-2 py-1 text-xs font-extrabold text-indigo-800">
+                <option value="luyke">Lũy kế tháng (Dự kiến = TH/ngày*tổng)</option>
+                <option value="realtime">Realtime ngày hôm nay</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btnAutoDivideTarget" type="button" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold flex items-center gap-1 transition">
+                <i data-lucide="calculator" class="w-3.5 h-3.5"></i> Chia đều Target ST cho NV
+              </button>
+              <button id="btnAddStaff" type="button" class="px-2.5 py-1.5 rounded-lg bg-white border border-indigo-300 text-indigo-800 text-[11px] font-extrabold flex items-center gap-1 transition">
+                <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Thêm NV
+              </button>
+            </div>
+          </div>
+          <div id="staffEditorList" class="space-y-2 max-h-[340px] overflow-y-auto pr-0.5"></div>
+        </div>
+
         <div id="programEditorList" class="space-y-2 max-h-[300px] overflow-y-auto pr-0.5"></div>
       </section>
 
@@ -371,7 +396,9 @@
     (function () {
       const STORES_29 = [{"code": "12176", "name": "ĐMS_QNG_BSO - Bình Hiệp", "channel": "DMS", "cluster": "Cụm 1752", "managerId": "65228"}, {"code": "1752", "name": "ĐMM_QNG_BSO - 484 Phạm Văn Đồng", "channel": "DMX", "cluster": "Cụm 1752", "managerId": "65228"}, {"code": "3007", "name": "ĐMM_QNG_QNG - 396 Nguyễn Văn Linh", "channel": "DMX", "cluster": "Cụm 3007", "managerId": "22000"}, {"code": "9904", "name": "ĐMS_QNG_STI - Quốc lộ 24B", "channel": "DMS", "cluster": "Cụm 3007", "managerId": "22000"}, {"code": "311", "name": "TGD_QNG_DPH - 600 Nguyễn Nghiêm", "channel": "TGDD", "cluster": "Cụm 131", "managerId": "28343"}, {"code": "12947", "name": "ĐMS_QNG_KCU - Phổ Cường", "channel": "DMS", "cluster": "Cụm 131", "managerId": "28343"}];
 
-      const DATA_KEY = 'mwg_tamcongchua_6_vercel_data_v1';
+      
+      const STAFF_ROSTERS = {"12947": [{"id": "39670", "name": "Đặng Thị Cẩm Nhung", "role": "Nhân Viên"}, {"id": "312151", "name": "Nguyễn Thị Minh Tâm", "role": "Nhân Viên"}, {"id": "94692", "name": "Huỳnh Tấn Thọ", "role": "Nhân Viên"}], "311": [{"id": "200889", "name": "Trần Ngọc Trâm", "role": "Nhân Viên"}, {"id": "253323", "name": "Võ Tấn Lộc", "role": "Nhân Viên"}, {"id": "63255", "name": "Lê Thị Thu Dân", "role": "Nhân Viên"}], "1752": [{"id": "201965", "name": "Nguyễn Tài Bảo", "role": "Nhân Viên"}, {"id": "269354", "name": "Nguyễn Thị Kim Anh", "role": "Nhân Viên"}, {"id": "280459", "name": "Nguyễn Thị Kiều Anh", "role": "Nhân Viên"}, {"id": "52104", "name": "Đỗ Văn Tây", "role": "Nhân Viên"}, {"id": "52105", "name": "Bùi Trung Kiên", "role": "Nhân Viên"}, {"id": "52107", "name": "Phạm Thanh Quân", "role": "Nhân Viên"}, {"id": "65249", "name": "Phan Duy Huy", "role": "Nhân Viên"}, {"id": "93680", "name": "Nguyễn Mạnh Cường", "role": "Nhân Viên"}], "12176": [{"id": "262241", "name": "Lý Thị Như Thủy", "role": "Nhân Viên"}, {"id": "45208", "name": "Dương Tiễn", "role": "Nhân Viên"}], "3007": [{"id": "10875", "name": "Võ Quang Khải", "role": "Nhân Viên"}, {"id": "256003", "name": "Hồ Như Ý", "role": "Nhân Viên"}, {"id": "352808", "name": "Võ Tú Huy", "role": "Nhân Viên"}, {"id": "13620", "name": "Nguyễn Thị Thì", "role": "Nhân Viên"}, {"id": "256893", "name": "Tống Ngọc Tín", "role": "Nhân Viên"}], "9904": [{"id": "112229", "name": "Nguyễn Bá Long", "role": "Nhân Viên"}, {"id": "207262", "name": "Huỳnh Minh Tuân", "role": "Nhân Viên"}]};
+      const DATA_KEY = 'mwg_tamcongchua_6_vercel_data_v2';
       const AUTH_KEY = 'mwg_tamcongchua_6_vercel_auth_v1';
       const API_KEY_STORAGE = 'mwg_gemini_api_key_v1';
 
@@ -447,7 +474,18 @@
           dtToday: 0, dkToday: 0, targetToday: 100, htTodayPctOverride: null, ssgToday: 0, tlpvtcToday: 0, traChamToday: null,
           targetMonth: 3000, lkMonth: 0, dkMonth: 0, htMonthPctOverride: null, tlpvtcMonth: 0, traChamLk: null,
           realtimePrograms: [],
-          luykePrograms: []
+          luykePrograms: [],
+          staffPeriod: 'luyke',
+          staffList: (STAFF_ROSTERS[meta.code] || []).map(emp => ({
+            id: emp.id,
+            name: emp.name,
+            role: emp.role || 'Nhân Viên',
+            dtActual: 0,
+            dtTarget: 0,
+            traChamPct: null,
+            tlpvtcPct: null,
+            programs: []
+          }))
         };
         if (meta.code === '1515') {
           Object.assign(base, {
@@ -484,7 +522,13 @@
           if (r) {
             const parsed = JSON.parse(r);
             Object.keys(parsed || {}).forEach(code => {
-              if (map[code]) map[code] = Object.assign(map[code], parsed[code]);
+              if (map[code]) {
+                const defaultStaff = map[code].staffList;
+                map[code] = Object.assign(map[code], parsed[code]);
+                if (!Array.isArray(map[code].staffList) || !map[code].staffList.length) {
+                  map[code].staffList = defaultStaff;
+                }
+              }
             });
           }
         } catch (e) {}
@@ -590,6 +634,74 @@
           return { ...p, origIdx: idx, actual, target, htProjPct, remMonth, remPerDay };
         }).sort((a, b) => b.htProjPct - a.htProjPct);
 
+        const isNAStaff = (stItem) => {
+          const idL = String(stItem?.id || '').trim().toLowerCase();
+          const nameL = String(stItem?.name || '').trim().toLowerCase();
+          return !nameL || idL === 'n/a' || nameL === 'n/a' || nameL.includes('chưa phân bổ') || nameL.includes('chua phan bo') || nameL === 'khác';
+        };
+        const staffPeriod = s.staffPeriod === 'realtime' ? 'realtime' : 'luyke';
+        const validStaff = (s.staffList || []).filter(stItem => !isNAStaff(stItem));
+        const staffCount = Math.max(1, validStaff.length);
+        const autoTargetPerStaff = staffPeriod === 'luyke'
+          ? (targetMonth > 0 ? targetMonth / staffCount : 0)
+          : (targetToday > 0 ? targetToday / staffCount : 0);
+
+        const staffRows = validStaff.map((emp, idx) => {
+          const dtActual = Number(emp.dtActual) || 0;
+          const dtTarget = (Number(emp.dtTarget) > 0) ? Number(emp.dtTarget) : autoTargetPerStaff;
+          const dtProj = staffPeriod === 'luyke'
+            ? (dtActual / elapsed) * total
+            : (tp > 0 ? (dtActual / (tp / 100)) : dtActual);
+          const htPct = dtTarget > 0
+            ? (staffPeriod === 'luyke' ? (dtProj / dtTarget) * 100 : (dtActual / dtTarget) * 100)
+            : 0;
+          const remVal = staffPeriod === 'luyke' ? Math.max(0, dtTarget - dtActual) : (dtTarget - dtActual);
+          const onPaceEmp = staffPeriod === 'luyke' ? (htPct >= 100) : (htPct >= tp);
+          const nearEmp = !onPaceEmp && htPct >= 80;
+
+          const progs = (emp.programs || []).map(p => {
+            const pAct = Number(p.actual) || 0;
+            const pTgt = Number(p.target) || 0;
+            const pProj = staffPeriod === 'luyke' ? (pAct / elapsed) * total : pAct;
+            const pHt = pTgt > 0 ? (pProj / pTgt) * 100 : 0;
+            const pPass = staffPeriod === 'luyke' ? (pHt >= 100) : (pHt >= tp);
+            return { ...p, actual: pAct, target: pTgt, htPct: pHt, pass: pPass };
+          });
+          const passProgCount = progs.filter(p => p.pass).length;
+          return {
+            ...emp,
+            origIdx: idx,
+            dtActual,
+            dtTarget,
+            dtProj,
+            htPct,
+            remVal,
+            onPace: onPaceEmp,
+            nearGoal: nearEmp,
+            progs,
+            passProgCount,
+            totalProgCount: progs.length
+          };
+        }).sort((a, b) => {
+          if (b.htPct !== a.htPct) return b.htPct - a.htPct;
+          return b.dtActual - a.dtActual;
+        });
+
+        const staffTotalDt = staffRows.reduce((acc, r) => acc + r.dtActual, 0);
+        const staffTotalTarget = staffRows.reduce((acc, r) => acc + r.dtTarget, 0);
+        const staffAvgTarget = staffRows.length ? staffTotalTarget / staffRows.length : 0;
+        const staffAchievedCount = staffRows.filter(r => r.onPace).length;
+        const staffNearCount = staffRows.filter(r => r.nearGoal).length;
+        const staffTop1 = staffRows.length ? staffRows[0] : null;
+
+        // Collect all unique staff competition program names (NO main/secondary separation)
+        const staffProgNames = [];
+        staffRows.forEach(r => {
+          (r.progs || []).forEach(p => {
+            if (p.name && !staffProgNames.includes(p.name)) staffProgNames.push(p.name);
+          });
+        });
+
         return {
           ...s, elapsed, total, remDays, tp, htTodayPct, diffToday, onPace, htDkPct, conLaiThang, conLaiMoiNgay,
           rtRows, lkRows,
@@ -598,7 +710,8 @@
           missTodayCount: rtRows.filter(r => !r.onPace && !r.nearGoal).length,
           totalRtPrograms: rtRows.length,
           achievedMonthCount: lkRows.filter(r => r.htProjPct >= 100).length,
-          totalLkPrograms: lkRows.length
+          totalLkPrograms: lkRows.length,
+          staffPeriod, staffRows, staffTotalDt, staffAvgTarget, staffAchievedCount, staffNearCount, staffTop1, staffProgNames
         };
       }
 
@@ -641,6 +754,7 @@
       async function analyzeImages(files) {
         const st = currentStore();
         const isLK = activeModule === 'luyke';
+        const isStaff = activeModule === 'staff';
         const loadWrap = document.getElementById('aiLoadingWrap');
         const errWrap = document.getElementById('aiErrorWrap');
         const statusTxt = document.getElementById('aiStatusText');
@@ -672,7 +786,9 @@
                   managerId: currentUser.managerId,
                   storeCode: st.code,
                   mode: activeModule,
-                  images: imagesB64
+                  images: imagesB64,
+                  roster: isStaff ? (st.staffList || []).map(x => ({ id: x.id, name: x.name })) : undefined,
+                  staffPeriod: isStaff ? (st.staffPeriod || 'luyke') : undefined
                 })
               });
               if (sResp.ok) {
@@ -700,9 +816,12 @@
               showToast('Chế độ xem thử cần nhập Gemini API Key (trên Vercel sẽ dùng Key chung của máy chủ).');
               return;
             }
-            const prompt = isLK
-              ? `Trích xuất chính xác 100% số liệu từ ảnh chụp màn hình app BI (LŨY KẾ). Bỏ qua watermark. Trả về JSON: {"dateStr":"DD/MM/YYYY","timeStr":"HH:MM","elapsedDays":null,"totalDays":null,"lkMonth":null,"dkMonth":null,"targetMonth":null,"htMonthPct":null,"tlpvtcMonth":null,"traChamLk":null,"programs":[{"name":"","unit":"DT","actual":0,"target":0,"htProjPct":0}]}`
-              : `Trích xuất chính xác 100% số liệu từ ảnh chụp màn hình app BI (REALTIME). Bỏ qua watermark. Trả về JSON: {"dateStr":"DD/MM/YYYY","timeStr":"HH:MM","timeProgressPct":null,"dtToday":null,"dkToday":null,"targetToday":null,"htTodayPct":null,"ssgToday":null,"tlpvtcToday":null,"traChamToday":null,"programs":[{"name":"","unit":"DT","actual":0,"target":0,"htPct":0}]}`;
+            const rosterHint = isStaff ? `Danh sách NV kho ${st.code}: ${(st.staffList || []).map(r => `${r.id} - ${r.name}`).join('; ')}.` : '';
+            const prompt = isStaff
+              ? `Trích xuất chính xác 100% số liệu SỨC KHỎE NHÂN VIÊN (${st.staffPeriod === 'realtime' ? 'REALTIME NGÀY' : 'LŨY KẾ THÁNG'}) từ ảnh BI. Bỏ qua watermark. LOẠI BỎ dòng N/A, Chưa phân bổ, Tổng ST. ${rosterHint} Đọc đủ mọi ngành hàng thi đua của từng NV (không phân chính phụ). Trả về JSON: {"dateStr":"DD/MM/YYYY","timeStr":"HH:MM","elapsedDays":null,"totalDays":null,"staff":[{"id":"","name":"","dtActual":0,"dtTarget":null,"traChamPct":null,"tlpvtcPct":null,"programs":[{"name":"","unit":"DT","actual":0,"target":0}]}]}`
+              : (isLK
+                ? `Trích xuất chính xác 100% số liệu từ ảnh chụp màn hình app BI (LŨY KẾ). Bỏ qua watermark. Trả về JSON: {"dateStr":"DD/MM/YYYY","timeStr":"HH:MM","elapsedDays":null,"totalDays":null,"lkMonth":null,"dkMonth":null,"targetMonth":null,"htMonthPct":null,"tlpvtcMonth":null,"traChamLk":null,"programs":[{"name":"","unit":"DT","actual":0,"target":0,"htProjPct":0}]}`
+                : `Trích xuất chính xác 100% số liệu từ ảnh chụp màn hình app BI (REALTIME). Bỏ qua watermark. Trả về JSON: {"dateStr":"DD/MM/YYYY","timeStr":"HH:MM","timeProgressPct":null,"dtToday":null,"dkToday":null,"targetToday":null,"htTodayPct":null,"ssgToday":null,"tlpvtcToday":null,"traChamToday":null,"programs":[{"name":"","unit":"DT","actual":0,"target":0,"htPct":0}]}`);
 
             const parts = [{ text: prompt }, ...imagesB64.map(b64 => ({ inline_data: { mime_type: 'image/jpeg', data: b64 } }))];
             let mdl = 'gemini-3.5-flash-lite';
@@ -727,7 +846,45 @@
           if (data.dateStr) st.dateStr = data.dateStr;
           if (data.timeStr) st.timeStr = data.timeStr;
           let revHit = 0;
-          if (isLK) {
+          let staffHit = 0;
+          if (isStaff) {
+            if (typeof data.elapsedDays === 'number') st.elapsedDays = data.elapsedDays;
+            if (typeof data.totalDays === 'number') st.totalDays = data.totalDays;
+            const normS = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/\s+/g, ' ').trim();
+            if (Array.isArray(data.staff) && data.staff.length > 0) {
+              if (!Array.isArray(st.staffList)) st.staffList = [];
+              data.staff.forEach(item => {
+                const rawId = String(item.id || '').trim();
+                const rawName = String(item.name || '').trim();
+                const nLow = normS(rawName);
+                const idLow = rawId.toLowerCase();
+                if (!rawName || idLow === 'n/a' || nLow === 'n/a' || nLow.includes('chua phan bo') || nLow.includes('tong sieu thi') || nLow === 'khac') {
+                  return; // Exclude N/A & unassigned
+                }
+                let targetEmp = st.staffList.find(e => (rawId && String(e.id) === rawId) || (normS(e.name) === nLow));
+                if (!targetEmp) {
+                  targetEmp = st.staffList.find(e => nLow && normS(e.name).includes(nLow));
+                }
+                if (!targetEmp) {
+                  targetEmp = { id: rawId || ('NV' + (st.staffList.length + 1)), name: rawName, role: 'Nhân Viên', dtActual: 0, dtTarget: 0, traChamPct: null, tlpvtcPct: null, programs: [] };
+                  st.staffList.push(targetEmp);
+                }
+                if (typeof item.dtActual === 'number') targetEmp.dtActual = item.dtActual;
+                if (typeof item.dtTarget === 'number' && item.dtTarget > 0) targetEmp.dtTarget = item.dtTarget;
+                if (typeof item.traChamPct === 'number') targetEmp.traChamPct = item.traChamPct;
+                if (typeof item.tlpvtcPct === 'number') targetEmp.tlpvtcPct = item.tlpvtcPct;
+                if (Array.isArray(item.programs) && item.programs.length > 0) {
+                  targetEmp.programs = item.programs.map(p => ({
+                    name: String(p.name || 'Ngành hàng').trim(),
+                    unit: String(p.unit || 'DT').toUpperCase() === 'SL' ? 'SL' : 'DT',
+                    actual: Number(p.actual) || 0,
+                    target: Number(p.target) || 0
+                  }));
+                }
+                staffHit++;
+              });
+            }
+          } else if (isLK) {
             if (typeof data.elapsedDays === 'number') st.elapsedDays = data.elapsedDays;
             if (typeof data.totalDays === 'number') st.totalDays = data.totalDays;
             if (typeof data.lkMonth === 'number') { st.lkMonth = data.lkMonth; revHit++; }
@@ -766,7 +923,11 @@
           syncAppUI();
           renderPreview();
           setTimeout(() => loadWrap.classList.add('hidden'), 350);
-          showToast(`Kho ${st.code}: AI đã cập nhật ${revHit > 0 ? 'Doanh thu' : ''}${revHit > 0 && progHit > 0 ? ' + ' : ''}${progHit > 0 ? progHit + ' ngành Thi đua' : ''}!`);
+          if (isStaff) {
+            showToast(`Kho ${st.code}: AI đã cập nhật số liệu cho ${staffHit} nhân viên (đã loại N/A)!`);
+          } else {
+            showToast(`Kho ${st.code}: AI đã cập nhật ${revHit > 0 ? 'Doanh thu' : ''}${revHit > 0 && progHit > 0 ? ' + ' : ''}${progHit > 0 ? progHit + ' ngành Thi đua' : ''}!`);
+          }
         } catch (err) {
           clearInterval(tick);
           loadWrap.classList.add('hidden');
@@ -832,7 +993,8 @@
         }
         const st = currentStore();
         const isLuyKe = activeModule === 'luyke';
-        const modLabel = isLuyKe ? 'Lũy kế' : 'Realtime';
+        const isStaff = activeModule === 'staff';
+        const modLabel = isStaff ? 'Sức khỏe NV' : (isLuyKe ? 'Lũy kế' : 'Realtime');
         const isDMX = /^(ĐM|DM)/i.test(st.channel);
 
         document.getElementById('appHeader').className = `${isDMX ? 'brand-teal' : 'brand-blue'} text-white sticky top-0 z-30 shadow-md transition-colors`;
@@ -848,20 +1010,30 @@
         document.querySelectorAll('.module-tab-btn').forEach(btn => {
           const active = btn.dataset.module === activeModule;
           btn.className = active
-            ? 'module-tab-btn tap-btn rounded-lg py-2 px-2 text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 bg-white text-sky-700 shadow-sm transition'
-            : 'module-tab-btn tap-btn rounded-lg py-2 px-2 text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 text-slate-600 transition';
+            ? 'module-tab-btn tap-btn rounded-lg py-2 px-1.5 text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1 bg-white text-sky-700 shadow-sm transition'
+            : 'module-tab-btn tap-btn rounded-lg py-2 px-1.5 text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1 text-slate-600 transition';
         });
 
-        document.getElementById('uploadSectionTitle').textContent = `Gửi 2 ảnh ${modLabel} & Thi đua — Kho ${st.code}`;
+        document.getElementById('uploadSectionTitle').textContent = isStaff
+          ? `Gửi ảnh KPI Nhân viên — Kho ${st.code} (${(st.staffList || []).length} NV)`
+          : `Gửi 2 ảnh ${modLabel} & Thi đua — Kho ${st.code}`;
         document.getElementById('uploadLockBadge').textContent = `AI Vision · ${st.code}`;
-        document.getElementById('uploadCtaTitle').textContent = `Chạm chọn 2 ảnh ${modLabel} + Thi đua (Kho ${st.code})`;
-        document.getElementById('previewTitle').textContent = `Bảng ${modLabel} + Thi đua — Kho ${st.code}`;
+        document.getElementById('uploadCtaTitle').textContent = isStaff
+          ? `Chạm chọn ảnh Doanh thu / Thi đua NV (Kho ${st.code})`
+          : `Chạm chọn 2 ảnh ${modLabel} + Thi đua (Kho ${st.code})`;
+        document.getElementById('previewTitle').textContent = isStaff
+          ? `Bảng Sức khỏe Nhân viên — Kho ${st.code}`
+          : `Bảng ${modLabel} + Thi đua — Kho ${st.code}`;
         document.getElementById('btnDownloadLabel').textContent = `Tải ảnh 4K — ${modLabel} ${st.code}`;
         document.getElementById('btnDownload4K').className = `tap-btn flex-1 py-2.5 px-4 rounded-xl ${isDMX ? 'brand-teal' : 'brand-blue'} hover:brightness-105 text-white text-sm sm:text-base font-extrabold flex items-center justify-center gap-2 shadow-md transition`;
 
         document.getElementById('editorTitle').textContent = `Sửa ${modLabel} — Kho ${st.code}`;
+        document.getElementById('btnAddProgram').classList.toggle('hidden', isStaff);
         document.getElementById('fieldsLuyKe').classList.toggle('hidden', !isLuyKe);
-        document.getElementById('fieldsRealtime').classList.toggle('hidden', isLuyKe);
+        document.getElementById('fieldsRealtime').classList.toggle('hidden', activeModule !== 'realtime');
+        document.getElementById('fieldsStaff').classList.toggle('hidden', !isStaff);
+        document.getElementById('programEditorList').classList.toggle('hidden', isStaff);
+        document.getElementById('edStaffPeriod').value = st.staffPeriod || 'luyke';
 
         document.getElementById('inpDate').value = st.dateStr;
         document.getElementById('inpTime').value = st.timeStr;
@@ -879,8 +1051,67 @@
         document.getElementById('edTlpvtcToday').value = st.tlpvtcToday ?? 0;
 
         renderStorePicker();
-        renderProgramEditor();
+        if (isStaff) renderStaffEditor();
+        else renderProgramEditor();
         renderThumbs();
+      }
+
+      function renderStaffEditor() {
+        const st = currentStore();
+        const staff = st.staffList || [];
+        const box = document.getElementById('staffEditorList');
+        if (!staff.length) {
+          box.innerHTML = `<div class="text-xs text-slate-500 text-center py-3 bg-slate-50 rounded-xl border border-dashed border-slate-300">Chưa có nhân viên. Bấm "+ Thêm NV" để tạo danh sách.</div>`;
+          return;
+        }
+        box.innerHTML = staff.map((emp, idx) => `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2" data-staff-idx="${idx}">
+            <div class="flex items-center gap-1.5">
+              <input type="text" data-sfield="id" value="${String(emp.id || '').replace(/"/g, '&quot;')}" placeholder="Mã NV" class="staff-inp w-20 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-mono font-bold text-slate-700" />
+              <input type="text" data-sfield="name" value="${String(emp.name || '').replace(/"/g, '&quot;')}" placeholder="Tên nhân viên" class="staff-inp flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-slate-900" />
+              <button type="button" data-del-staff="${idx}" class="staff-del-btn w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center shrink-0"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500">DT thực hiện</label>
+                <input type="number" step="0.1" data-sfield="dtActual" value="${emp.dtActual || 0}" class="staff-inp w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-extrabold text-emerald-700" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500">Target NV</label>
+                <input type="number" step="0.1" data-sfield="dtTarget" value="${emp.dtTarget || 0}" placeholder="Tự chia" class="staff-inp w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-sky-700" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500">Trả chậm %</label>
+                <input type="number" step="0.1" data-sfield="traChamPct" value="${emp.traChamPct ?? ''}" placeholder="—" class="staff-inp w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-amber-700" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500">TLPVTC %</label>
+                <input type="number" step="0.1" data-sfield="tlpvtcPct" value="${emp.tlpvtcPct ?? ''}" placeholder="—" class="staff-inp w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-pink-700" />
+              </div>
+            </div>
+          </div>
+        `).join('');
+        if (window.lucide) lucide.createIcons();
+
+        box.querySelectorAll('.staff-inp').forEach(inp => {
+          inp.addEventListener('input', (e) => {
+            const idx = Number(e.target.closest('[data-staff-idx]').dataset.staffIdx);
+            const f = e.target.dataset.sfield;
+            if (f === 'id' || f === 'name') staff[idx][f] = e.target.value;
+            else if (f === 'traChamPct' || f === 'tlpvtcPct') staff[idx][f] = e.target.value === '' ? null : (parseFloat(e.target.value) || 0);
+            else staff[idx][f] = parseFloat(e.target.value) || 0;
+            saveStoreData();
+            renderPreview();
+          });
+        });
+        box.querySelectorAll('.staff-del-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            staff.splice(Number(btn.dataset.delStaff), 1);
+            saveStoreData();
+            renderStaffEditor();
+            renderPreview();
+          });
+        });
       }
 
       function renderProgramEditor() {
@@ -967,7 +1198,86 @@
         const bBg = isDMX ? '#0F766E' : '#005A9C';
         const tpStr = fmtPct1(m.tp);
 
-        if (activeModule === 'luyke') {
+        if (activeModule === 'staff') {
+          const isStLK = m.staffPeriod === 'luyke';
+          const periodSub = isStLK
+            ? `${m.dateStr} · Lũy kế ${m.elapsed}/${m.total} ngày · ${m.staffRows.length} nhân sự (đã loại N/A)`
+            : `${m.dateStr} · Cập nhật ${m.timeStr} · Tiến độ ${tpStr} · ${m.staffRows.length} nhân sự`;
+
+          const staffRowsHtml = m.staffRows.map((r, idx) => {
+            const dotCol = r.onPace ? '#16A34A' : (r.nearGoal ? '#D9822B' : '#DC2626');
+            const barCol = r.onPace ? '#10B981' : (r.nearGoal ? '#D9822B' : '#DC2626');
+            const pCls = r.onPace ? 'bg-[#16A34A]' : (r.nearGoal ? 'bg-[#D9822B]' : 'bg-[#DC2626]');
+            const barW = Math.min(100, Math.max(r.htPct > 0 ? 4 : 0, r.htPct));
+            const remTxt = isStLK
+              ? (r.htPct >= 100 ? '<span class="text-emerald-600 font-extrabold">Đạt</span>' : `<span class="text-rose-600 font-extrabold">${fmtVi(r.remVal, 1, 100)}</span>`)
+              : (r.remVal <= 0 ? `<span class="text-emerald-600 font-extrabold">Vượt ${fmtVi(Math.abs(r.remVal), 1, 100)}</span>` : `<span class="text-rose-600 font-extrabold">${fmtVi(r.remVal, 1, 100)}</span>`);
+            return `
+              <tr class="${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'} border-t border-slate-200">
+                <td class="py-2 px-1.5 text-center text-[11px] font-extrabold ${idx === 0 ? 'text-amber-600' : 'text-slate-500'}">${idx + 1}</td>
+                <td class="py-2 px-2 text-left">
+                  <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full shrink-0" style="background:${dotCol}"></span>
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold text-slate-900 truncate">${r.name}</div>
+                      <div class="text-[10px] text-slate-400 font-mono">MNV: ${r.id}${r.totalProgCount ? ` · TĐ: ${r.passProgCount}/${r.totalProgCount}` : ''}</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="py-2 px-1.5 text-center text-xs font-extrabold text-emerald-700">${fmtVi(r.dtActual, 1, 100)}</td>
+                <td class="py-2 px-1.5 text-center text-xs font-bold text-sky-700">${fmtVi(r.dtProj, 1, 100)}</td>
+                <td class="py-2 px-1.5 text-center text-xs font-bold text-slate-700">${fmtVi(r.dtTarget, 1, 100)}</td>
+                <td class="py-2 px-1.5 min-w-[110px]"><div class="flex items-center gap-1.5"><div class="flex-1 h-2 bg-slate-200 rounded-full relative"><div class="h-full rounded-full" style="width:${barW.toFixed(1)}%;background:${barCol}"></div></div><span class="${pCls} text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full shrink-0">${fmtPct1(r.htPct)}</span></div></td>
+                <td class="py-2 px-1.5 text-center text-[11px] whitespace-nowrap">${remTxt}</td>
+              </tr>`;
+          }).join('');
+
+          // Unified Staff Competition Table (if any staff has programs — NO main/secondary split)
+          let compBlockHtml = '';
+          if (m.staffProgNames.length > 0) {
+            const compRowsHtml = m.staffRows.map((r, idx) => {
+              const badges = m.staffProgNames.map(pName => {
+                const found = (r.progs || []).find(p => p.name === pName);
+                if (!found) return '';
+                const bCls = found.pass ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : (found.htPct >= 80 ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-rose-50 border-rose-200 text-rose-800');
+                return `<span class="inline-block px-1.5 py-0.5 rounded border text-[10px] font-bold ${bCls} mr-1 mb-1">${found.name}: ${fmtVi(found.actual, found.unit === 'SL' ? 0 : 1, 100)}/${fmtVi(found.target, found.unit === 'SL' ? 0 : 1, 100)} (${fmtPct1(found.htPct)})</span>`;
+              }).join('');
+              return `
+                <tr class="${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'} border-t border-slate-200">
+                  <td class="py-2 px-2 text-left align-top whitespace-nowrap">
+                    <div class="text-xs font-bold text-slate-900">${r.name}</div>
+                    <div class="text-[10px] font-extrabold text-sky-700">${r.passProgCount}/${r.totalProgCount} ngành đạt</div>
+                  </td>
+                  <td class="py-2 px-2 text-left">${badges || '<span class="text-[11px] text-slate-400">Chưa có dữ liệu thi đua</span>'}</td>
+                </tr>`;
+            }).join('');
+            compBlockHtml = `
+              <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                <div class="text-white text-xs font-extrabold px-3 py-2" style="background:${bBg}">THI ĐUA NGÀNH HÀNG THEO NHÂN VIÊN — ST ${m.code} (GỘP CHUNG)</div>
+                <div class="overflow-x-auto"><table class="w-full border-collapse"><thead><tr class="bg-[#EBF3FA] text-[#0F2942] text-[10px] font-extrabold"><th class="py-2 px-2 text-left">NHÂN VIÊN</th><th class="py-2 px-2 text-left">CHI TIẾT NGÀNH HÀNG THI ĐUA</th></tr></thead><tbody>${compRowsHtml}</tbody></table></div>
+              </div>`;
+          }
+
+          document.getElementById('boardPreview').innerHTML = `
+            <div class="${hCls} text-white text-center px-3 py-3.5">
+              <h3 class="text-sm sm:text-base font-black">SỨC KHỎE NHÂN VIÊN — ${m.code} - ${m.name}</h3>
+              <p class="text-[11px] text-sky-100 font-semibold mt-1">${periodSub}</p>
+            </div>
+            <div class="p-2.5 sm:p-3.5 space-y-3">
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                <div class="rounded-xl p-2 text-center text-white" style="background:#0284C7"><div class="text-[10px] font-extrabold uppercase mb-1">NHÂN SỰ</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:#0369A1">${m.staffRows.length} NV</div><div class="text-[10px] mt-1">Loại trừ N/A</div></div>
+                <div class="rounded-xl p-2 text-center text-white" style="background:#F5A623"><div class="text-[10px] font-extrabold uppercase mb-1">TỔNG DT NV</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:#D97706">${fmtVi(m.staffTotalDt, 0)}</div><div class="text-[10px] mt-1">triệu đồng</div></div>
+                <div class="rounded-xl p-2 text-center text-white" style="background:#17A2B8"><div class="text-[10px] font-extrabold uppercase mb-1">TARGET / NV</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:#0E7490">${fmtVi(m.staffAvgTarget, 0)}</div><div class="text-[10px] mt-1">${isStLK ? 'Target tháng' : 'Target ngày'}</div></div>
+                <div class="rounded-xl p-2 text-center text-white" style="background:#27AE60"><div class="text-[10px] font-extrabold uppercase mb-1">NV ĐẠT</div><div class="bg-white rounded-lg py-1.5 text-lg font-black" style="color:#15803D">${m.staffAchievedCount}/${m.staffRows.length}</div><div class="text-[10px] mt-1">${m.staffNearCount} cận đích</div></div>
+                <div class="col-span-2 sm:col-span-1 rounded-xl p-2 text-center text-white" style="background:#E83E8C"><div class="text-[10px] font-extrabold uppercase mb-1">TOP 1 NV</div><div class="bg-white rounded-lg py-1.5 text-sm font-black truncate px-1" style="color:#BE185D">${m.staffTop1 ? m.staffTop1.name.split(' ').slice(-2).join(' ') : '—'}</div><div class="text-[10px] mt-1">${m.staffTop1 ? fmtPct1(m.staffTop1.htPct) : '—'}</div></div>
+              </div>
+              <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                <div class="text-white text-xs font-extrabold px-3 py-2" style="background:${bBg}">BẢNG XẾP HẠNG DOANH THU NHÂN VIÊN — ST ${m.code}</div>
+                <div class="overflow-x-auto"><table class="w-full border-collapse"><thead><tr class="bg-[#EBF3FA] text-[#0F2942] text-[10px] font-extrabold"><th class="py-2 px-1.5">HẠNG</th><th class="py-2 px-2 text-left">NHÂN VIÊN</th><th class="py-2 px-1.5">THỰC HIỆN</th><th class="py-2 px-1.5">${isStLK ? 'DỰ KIẾN THÁNG' : 'DỰ KIẾN NGÀY'}</th><th class="py-2 px-1.5">TARGET NV</th><th class="py-2 px-1.5">% HT</th><th class="py-2 px-1.5">CÒN LẠI</th></tr></thead><tbody>${staffRowsHtml || '<tr><td colspan="7" class="py-5 text-center text-xs text-slate-400">Chưa có dữ liệu nhân viên.</td></tr>'}</tbody></table></div>
+              </div>
+              ${compBlockHtml}
+            </div>`;
+        } else if (activeModule === 'luyke') {
           const dkBg = m.htDkPct >= 100 ? '#27AE60' : (m.htDkPct >= 80 ? '#D9822B' : '#DC2626');
           const dkFg = m.htDkPct >= 100 ? '#15803D' : (m.htDkPct >= 80 ? '#B45309' : '#B91C1C');
           const rowsHtml = m.lkRows.map((r, idx) => {
@@ -1072,6 +1382,155 @@
         const m = calcStoreMetrics(currentStore());
         const isDMX = /^(ĐM|DM)/i.test(m.channel);
         const isLuyKe = activeModule === 'luyke';
+        const isStaff = activeModule === 'staff';
+
+        if (isStaff) {
+          const isStLK = m.staffPeriod === 'luyke';
+          const tpStr = fmtPct1(m.tp);
+          const rows = m.staffRows || [];
+          const hasComp = m.staffProgNames && m.staffProgNames.length > 0;
+          const headerH = 260, kpiH = 310, legendH = 74, rowH = 124, footerH = 120;
+          const table1H = 92 + 96 + Math.max(1, rows.length) * rowH;
+          const compRowH = 110;
+          const table2H = hasComp ? (92 + 96 + Math.max(1, rows.length) * compRowH) : 0;
+          const H = headerH + 56 + kpiH + 40 + legendH + 30 + table1H + (hasComp ? 48 + table2H : 0) + 48 + footerH + 64;
+
+          const canvas = document.getElementById('exportCanvas');
+          canvas.width = W; canvas.height = H;
+          const ctx = canvas.getContext('2d');
+
+          ctx.fillStyle = '#F4F7FA'; ctx.fillRect(0, 0, W, H);
+          const grad = ctx.createLinearGradient(0, 0, W, headerH);
+          if (isDMX) { grad.addColorStop(0, '#0F766E'); grad.addColorStop(0.55, '#0D9488'); grad.addColorStop(1, '#0E7490'); }
+          else { grad.addColorStop(0, '#0072BC'); grad.addColorStop(0.55, '#0095E8'); grad.addColorStop(1, '#0077C8'); }
+          ctx.fillStyle = grad; ctx.fillRect(0, 0, W, headerH);
+
+          ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.font = `800 72px ${FONT}`;
+          ctx.fillText(`SỨC KHỎE NHÂN VIÊN — ${m.code} - ${m.name}`, W / 2, 102);
+          ctx.fillStyle = '#E0F2FE'; ctx.font = `600 46px ${FONT}`;
+          ctx.fillText(isStLK
+            ? `${m.dateStr}  ·  Lũy kế ${m.elapsed}/${m.total} ngày  ·  ${rows.length} nhân sự (đã loại N/A)`
+            : `${m.dateStr}  ·  Cập nhật ${m.timeStr}  ·  Tiến độ ${tpStr}  ·  ${rows.length} nhân sự`, W / 2, 188);
+
+          let curY = headerH + 56;
+          const kpis = [
+            { title: 'TỔNG NHÂN SỰ', value: `${rows.length} NV`, sub: 'Loại trừ N/A', bg: '#0284C7', fg: '#0369A1' },
+            { title: 'TỔNG DT NHÂN VIÊN', value: fmtVi(m.staffTotalDt, 0), sub: 'triệu đồng', bg: '#F5A623', fg: '#D97706' },
+            { title: 'TARGET / NHÂN VIÊN', value: fmtVi(m.staffAvgTarget, 0), sub: isStLK ? 'Target tháng TB' : 'Target ngày TB', bg: '#17A2B8', fg: '#0E7490' },
+            { title: 'NHÂN VIÊN ĐẠT', value: `${m.staffAchievedCount} / ${rows.length}`, sub: `${m.staffNearCount} cận đích`, bg: '#27AE60', fg: '#15803D' },
+            { title: 'TOP 1 DOANH THU', value: m.staffTop1 ? m.staffTop1.name.split(' ').slice(-2).join(' ') : '—', sub: m.staffTop1 ? `Đạt ${fmtPct1(m.staffTop1.htPct)}` : '—', bg: '#E83E8C', fg: '#BE185D', smallVal: true }
+          ];
+          const gap = 40, cardW = (tableW - gap * 4) / 5;
+          kpis.forEach((k, idx) => {
+            const x = padX + idx * (cardW + gap);
+            roundRect(ctx, x, curY, cardW, kpiH, 32); ctx.fillStyle = k.bg; ctx.fill();
+            ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.font = `700 32px ${FONT}`; ctx.fillText(k.title, x + cardW / 2, curY + 46);
+            roundRect(ctx, x + 36, curY + 84, cardW - 72, 138, 24); ctx.fillStyle = '#FFFFFF'; ctx.fill();
+            ctx.fillStyle = k.fg; ctx.font = `800 ${k.smallVal ? 54 : 82}px ${FONT}`; ctx.fillText(k.value, x + cardW / 2, curY + 155);
+            ctx.fillStyle = '#FFFFFF'; ctx.font = `600 32px ${FONT}`; ctx.fillText(k.sub, x + cardW / 2, curY + 266);
+          });
+
+          curY += kpiH + 40;
+          let lx = padX + 12; const ly = curY + legendH / 2;
+          ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = `600 34px ${FONT}`;
+          [{ c: '#16A34A', t: isStLK ? 'Đạt ≥ 100%' : `Đạt (≥ ${tpStr})` }, { c: '#D9822B', t: 'Cận đích (80%–<100%)' }, { c: '#DC2626', t: 'Dưới 80%' }].forEach(it => {
+            ctx.beginPath(); ctx.arc(lx + 14, ly, 14, 0, Math.PI * 2); ctx.fillStyle = it.c; ctx.fill();
+            ctx.fillStyle = '#334155'; ctx.fillText(it.t, lx + 42, ly + 1);
+            lx += 42 + ctx.measureText(it.t).width + 64;
+          });
+
+          // Table 1: Staff Revenue Leaderboard
+          curY += legendH + 30;
+          ctx.save();
+          roundRect(ctx, padX, curY, tableW, table1H, 28); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.clip();
+          ctx.fillStyle = isDMX ? '#0F766E' : '#005A9C'; ctx.fillRect(padX, curY, tableW, 92);
+          ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'left'; ctx.font = `800 46px ${FONT}`;
+          ctx.fillText(`BẢNG XẾP HẠNG DOANH THU NHÂN VIÊN — ST ${m.code} - ${m.name}`, padX + 48, curY + 48);
+
+          const thY = curY + 92;
+          ctx.fillStyle = '#EBF3FA'; ctx.fillRect(padX, thY, tableW, 96);
+          const cols = [150, 960, 380, 420, 380, 942, 480];
+          const hdrs = ['HẠNG', 'NHÂN VIÊN (MNV)', 'THỰC HIỆN', isStLK ? 'DỰ KIẾN THÁNG' : 'DỰ KIẾN NGÀY', 'TARGET NV', '% HOÀN THÀNH', 'CÒN LẠI / VƯỢT'];
+          let hx = padX;
+          hdrs.forEach((h, i) => { ctx.fillStyle = '#0F2942'; ctx.font = `800 32px ${FONT}`; ctx.textAlign = i === 1 ? 'left' : 'center'; ctx.fillText(h, i === 1 ? hx + 36 : hx + cols[i] / 2, thY + 48); hx += cols[i]; });
+
+          const bodyY = thY + 96;
+          rows.forEach((r, idx) => {
+            const ry = bodyY + idx * rowH, cy = ry + rowH / 2;
+            ctx.fillStyle = idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC'; ctx.fillRect(padX, ry, tableW, rowH);
+            ctx.fillStyle = '#E2E8F0'; ctx.fillRect(padX, ry, tableW, 2);
+            let x = padX;
+            ctx.textAlign = 'center'; ctx.fillStyle = idx === 0 ? '#D97706' : '#475569'; ctx.font = `800 40px ${FONT}`;
+            ctx.fillText(String(idx + 1), x + cols[0] / 2, cy); x += cols[0];
+
+            const dc = r.onPace ? '#16A34A' : (r.nearGoal ? '#D9822B' : '#DC2626');
+            ctx.beginPath(); ctx.arc(x + 30, cy, 12, 0, Math.PI * 2); ctx.fillStyle = dc; ctx.fill();
+            ctx.textAlign = 'left'; ctx.fillStyle = '#0F172A'; ctx.font = `800 40px ${FONT}`;
+            ctx.fillText(r.name, x + 58, cy - 16);
+            ctx.fillStyle = '#64748B'; ctx.font = `600 28px ${FONT}`;
+            ctx.fillText(`MNV: ${r.id}${r.totalProgCount ? `  ·  Thi đua đạt: ${r.passProgCount}/${r.totalProgCount}` : ''}`, x + 58, cy + 26);
+            x += cols[1];
+
+            ctx.textAlign = 'center'; ctx.fillStyle = '#15803D'; ctx.font = `800 42px ${FONT}`;
+            ctx.fillText(fmtVi(r.dtActual, 1, 100), x + cols[2] / 2, cy); x += cols[2];
+            ctx.fillStyle = '#0369A1'; ctx.fillText(fmtVi(r.dtProj, 1, 100), x + cols[3] / 2, cy); x += cols[3];
+            ctx.fillStyle = '#334155'; ctx.fillText(fmtVi(r.dtTarget, 1, 100), x + cols[4] / 2, cy); x += cols[4];
+
+            const bx = x + 32, bw = cols[5] - 280, bh = 34;
+            roundRect(ctx, bx, cy - bh / 2, bw, bh, bh / 2); ctx.fillStyle = '#E2E8F0'; ctx.fill();
+            const fp = Math.min(100, Math.max(r.htPct > 0 ? 3 : 0, r.htPct));
+            if (fp > 0) { roundRect(ctx, bx, cy - bh / 2, (bw * fp) / 100, bh, bh / 2); ctx.fillStyle = dc; ctx.fill(); }
+            drawPill(ctx, bx + bw + 124, cy, fmtPct1(r.htPct), dc, 196, 54, 34); x += cols[5];
+
+            const isPassRem = isStLK ? (r.htPct >= 100) : (r.remVal <= 0);
+            ctx.fillStyle = isPassRem ? '#16A34A' : '#DC2626'; ctx.font = `800 40px ${FONT}`;
+            ctx.fillText(isStLK ? (r.htPct >= 100 ? 'Đạt' : fmtVi(r.remVal, 1, 100)) : (r.remVal <= 0 ? `Vượt ${fmtVi(Math.abs(r.remVal), 1, 100)}` : fmtVi(r.remVal, 1, 100)), x + cols[6] / 2, cy);
+          });
+          ctx.restore();
+          roundRect(ctx, padX, curY, tableW, table1H, 28); ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 3; ctx.stroke();
+
+          // Table 2: Staff Competitions (Unified, NO main/secondary split)
+          if (hasComp) {
+            curY += table1H + 48;
+            ctx.save();
+            roundRect(ctx, padX, curY, tableW, table2H, 28); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.clip();
+            ctx.fillStyle = isDMX ? '#0F766E' : '#005A9C'; ctx.fillRect(padX, curY, tableW, 92);
+            ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'left'; ctx.font = `800 46px ${FONT}`;
+            ctx.fillText(`THI ĐUA NGÀNH HÀNG THEO NHÂN VIÊN — ST ${m.code} (GỘP CHUNG)`, padX + 48, curY + 48);
+
+            const t2hY = curY + 92;
+            ctx.fillStyle = '#EBF3FA'; ctx.fillRect(padX, t2hY, tableW, 96);
+            ctx.fillStyle = '#0F2942'; ctx.font = `800 32px ${FONT}`; ctx.textAlign = 'left';
+            ctx.fillText('NHÂN VIÊN', padX + 40, t2hY + 48);
+            ctx.fillText('CHI TIẾT NGÀNH HÀNG THI ĐUA (THỰC HIỆN / TARGET · % HT)', padX + 860, t2hY + 48);
+
+            const t2bY = t2hY + 96;
+            rows.forEach((r, idx) => {
+              const ry = t2bY + idx * compRowH, cy = ry + compRowH / 2;
+              ctx.fillStyle = idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC'; ctx.fillRect(padX, ry, tableW, compRowH);
+              ctx.fillStyle = '#E2E8F0'; ctx.fillRect(padX, ry, tableW, 2);
+              ctx.textAlign = 'left'; ctx.fillStyle = '#0F172A'; ctx.font = `800 36px ${FONT}`;
+              ctx.fillText(r.name, padX + 40, cy - 14);
+              ctx.fillStyle = '#0369A1'; ctx.font = `700 28px ${FONT}`;
+              ctx.fillText(`Đạt ${r.passProgCount}/${r.totalProgCount} ngành`, padX + 40, cy + 24);
+              const summaryTxt = (r.progs || []).map(p => `${p.name}: ${fmtVi(p.actual, p.unit === 'SL' ? 0 : 1, 100)}/${fmtVi(p.target, p.unit === 'SL' ? 0 : 1, 100)} (${fmtPct1(p.htPct)})`).join('  ·  ') || 'Chưa có số liệu thi đua';
+              ctx.fillStyle = '#334155'; ctx.font = `600 30px ${FONT}`;
+              ctx.fillText(summaryTxt.slice(0, 145) + (summaryTxt.length > 145 ? '...' : ''), padX + 860, cy);
+            });
+            ctx.restore();
+            roundRect(ctx, padX, curY, tableW, table2H, 28); ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 3; ctx.stroke();
+            curY += table2H + 48;
+          } else {
+            curY += table1H + 48;
+          }
+
+          roundRect(ctx, padX, curY, tableW, footerH, 20); ctx.fillStyle = '#E2E8F0'; ctx.fill();
+          ctx.fillStyle = '#475569'; ctx.textAlign = 'left'; ctx.font = `500 31px ${FONT}`;
+          ctx.fillText(`Kho ${m.code} (${m.name}) · ${m.cluster} · Sức khỏe NV (${rows.length} nhân sự, loại trừ N/A) · Dự kiến = (TH/Ngày bán)×Tổng ngày · 4K (3840px).`, padX + 40, curY + 60);
+          return canvas;
+        }
         const rows = isLuyKe ? m.lkRows : m.rtRows;
         const tpStr = fmtPct1(m.tp);
 
@@ -1354,6 +1813,39 @@
       document.getElementById('btnAddProgram').addEventListener('click', () => {
         currentPrograms().push({ id: 'p_' + Date.now(), name: 'Ngành mới', unit: 'DT', actual: 0, target: 10, htPct: 0, htProjPct: 0 });
         saveStoreData(); renderProgramEditor(); renderPreview();
+      });
+      document.getElementById('edStaffPeriod').addEventListener('change', (e) => {
+        const st = currentStore();
+        st.staffPeriod = e.target.value;
+        saveStoreData(); renderPreview();
+      });
+      document.getElementById('btnAddStaff').addEventListener('click', () => {
+        const st = currentStore();
+        if (!Array.isArray(st.staffList)) st.staffList = [];
+        st.staffList.push({ id: 'NV' + (st.staffList.length + 1), name: 'Nhân viên mới', role: 'Nhân Viên', dtActual: 0, dtTarget: 0, traChamPct: null, tlpvtcPct: null, programs: [] });
+        saveStoreData(); renderStaffEditor(); renderPreview();
+      });
+      document.getElementById('btnAutoDivideTarget').addEventListener('click', () => {
+        const st = currentStore();
+        const staff = st.staffList || [];
+        if (!staff.length) return;
+        const isStLK = (st.staffPeriod || 'luyke') === 'luyke';
+        const storeTarget = isStLK ? (Number(st.targetMonth) || 0) : (Number(st.targetToday) || 0);
+        const perStaff = storeTarget > 0 ? Math.round((storeTarget / staff.length) * 10) / 10 : 0;
+        const storeProgs = isStLK ? (st.luykePrograms || []) : (st.realtimePrograms || []);
+        staff.forEach(emp => {
+          if (perStaff > 0) emp.dtTarget = perStaff;
+          if (storeProgs.length && Array.isArray(emp.programs)) {
+            emp.programs.forEach(ep => {
+              const matched = storeProgs.find(sp => sp.name.toLowerCase() === ep.name.toLowerCase());
+              if (matched && Number(matched.target) > 0) {
+                ep.target = Math.round((Number(matched.target) / staff.length) * 100) / 100;
+              }
+            });
+          }
+        });
+        saveStoreData(); renderStaffEditor(); renderPreview();
+        showToast(`Đã chia đều Target ST (${fmtVi(perStaff, 1, 100)} tr/NV) cho ${staff.length} nhân viên!`);
       });
       document.getElementById('btnDownload4K').addEventListener('click', download4KImage);
       document.getElementById('btnApiKey').addEventListener('click', () => {

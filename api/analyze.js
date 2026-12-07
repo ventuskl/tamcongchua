@@ -19,7 +19,7 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Chưa cấu hình GEMINI_API_KEY trong Environment Variables trên Vercel.' });
   }
 
-  const { managerId, storeCode, mode, images } = req.body || {};
+  const { managerId, storeCode, mode, images, roster, staffPeriod } = req.body || {};
   const session = findClusterByManager(managerId);
   if (!session) {
     return res.status(401).json({ error: 'Mã nhân viên quản lý không hợp lệ.' });
@@ -31,14 +31,28 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Thiếu ảnh gửi lên.' });
   }
 
-  const isLK = mode === 'luyke';
-  const prompt = isLK
-    ? `Trích xuất chính xác 100% số liệu từ ảnh chụp màn hình app BI "Doanh thu hợp nhất" (chế độ LŨY KẾ). Bỏ qua chữ watermark chéo nền (mã nhân viên, họ tên chéo nền...). Trả về ĐÚNG 1 JSON object:
+  let prompt = '';
+  if (mode === 'luyke') {
+    prompt = `Trích xuất chính xác 100% số liệu từ ảnh chụp màn hình app BI "Doanh thu hợp nhất" (chế độ LŨY KẾ). Bỏ qua chữ watermark chéo nền (mã nhân viên, họ tên chéo nền...). Trả về ĐÚNG 1 JSON object:
 {"dateStr":"DD/MM/YYYY hoặc null","timeStr":"HH:MM hoặc null","elapsedDays":số nguyên hoặc null,"totalDays":số nguyên hoặc null,"lkMonth":số triệu hoặc null,"dkMonth":số triệu hoặc null,"targetMonth":số triệu hoặc null,"htMonthPct":số % hoặc null,"tlpvtcMonth":số % hoặc null,"traChamLk":số % hoặc null,"programs":[{"name":"tên tiếng Việt có dấu","unit":"DT hoặc SL","actual":số,"target":số,"htProjPct":số % dự kiến}]}
-Đọc đủ mọi dòng trong bảng CHƯƠNG TRÌNH.`
-    : `Trích xuất chính xác 100% số liệu từ ảnh chụp màn hình app BI "Doanh thu hợp nhất" (chế độ REALTIME HÔM NAY). Bỏ qua chữ watermark chéo nền (mã nhân viên, họ tên chéo nền...). Trả về ĐÚNG 1 JSON object:
+Đọc đủ mọi dòng trong bảng CHƯƠNG TRÌNH.`;
+  } else if (mode === 'staff') {
+    const rosterHint = Array.isArray(roster) && roster.length
+      ? `Danh sách nhân viên chuẩn của siêu thị ${storeCode}: ${roster.map(r => `${r.id} - ${r.name}`).join('; ')}.`
+      : '';
+    const periodLabel = staffPeriod === 'realtime' ? 'REALTIME NGÀY HÔM NAY' : 'LŨY KẾ THÁNG';
+    prompt = `Trích xuất chính xác 100% số liệu SỨC KHỎE NHÂN VIÊN (${periodLabel}) từ các ảnh chụp màn hình app BI (Doanh thu nhân viên và/hoặc Thi đua nhân viên). Bỏ qua chữ watermark chéo nền.
+QUY TẮC BẮT BUỘC:
+1) LOẠI BỎ hoàn toàn dòng N/A, Chưa phân bổ, Khác, hoặc dòng Tổng siêu thị khỏi mảng staff.
+2) ${rosterHint} Hãy khớp đúng mã nhân viên và họ tên tiếng Việt có dấu theo danh sách trên.
+3) Nếu ảnh có bảng thi đua theo nhân viên, đọc đủ tất cả các ngành hàng thi đua của từng nhân viên (KHÔNG phân biệt chính/phụ).
+Trả về ĐÚNG 1 JSON object:
+{"dateStr":"DD/MM/YYYY hoặc null","timeStr":"HH:MM hoặc null","elapsedDays":số nguyên hoặc null,"totalDays":số nguyên hoặc null,"staff":[{"id":"mã NV","name":"họ tên tiếng Việt","dtActual":số triệu hoặc null,"dtTarget":số triệu hoặc null,"traChamPct":số % hoặc null,"tlpvtcPct":số % hoặc null,"programs":[{"name":"tên ngành hàng","unit":"DT hoặc SL","actual":số,"target":số}]}]}`;
+  } else {
+    prompt = `Trích xuất chính xác 100% số liệu từ ảnh chụp màn hình app BI "Doanh thu hợp nhất" (chế độ REALTIME HÔM NAY). Bỏ qua chữ watermark chéo nền (mã nhân viên, họ tên chéo nền...). Trả về ĐÚNG 1 JSON object:
 {"dateStr":"DD/MM/YYYY hoặc null","timeStr":"HH:MM hoặc null","timeProgressPct":số % tiến độ giờ bán hoặc null,"dtToday":số triệu hoặc null,"dkToday":số triệu hoặc null,"targetToday":số triệu hoặc null,"htTodayPct":số % hoặc null,"ssgToday":số % có dấu +/- hoặc null,"tlpvtcToday":số % hoặc null,"traChamToday":số % hoặc null,"programs":[{"name":"tên tiếng Việt có dấu","unit":"DT hoặc SL","actual":số,"target":số,"htPct":số %}]}
 Đọc đủ mọi dòng trong bảng CHƯƠNG TRÌNH.`;
+  }
 
   const parts = [{ text: prompt }, ...images.map(b64 => ({ inline_data: { mime_type: 'image/jpeg', data: b64 } }))];
 
