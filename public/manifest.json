@@ -1,0 +1,24 @@
+{
+  "name": "Báo Cáo AI 4K — Tam Công Chúa",
+  "short_name": "ĐMX Báo Cáo",
+  "description": "Báo cáo Doanh thu & Thi đua 4K khu vực Tam Công Chúa",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0072BC",
+  "theme_color": "#0072BC",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
