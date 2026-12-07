@@ -52,14 +52,15 @@ export default async function handler(req, res) {
       ? `Danh sách nhân viên chuẩn của siêu thị ${storeCode}: ${roster.map(r => `${r.id} - ${r.name}`).join('; ')}.`
       : '';
     const periodLabel = staffPeriod === 'realtime' ? 'REALTIME NGÀY HÔM NAY' : 'LŨY KẾ THÁNG';
-    prompt = `Trích xuất chính xác 100% số liệu SỨC KHỎE NHÂN VIÊN (${periodLabel}) từ các ảnh chụp màn hình app BI (Doanh thu nhân viên và/hoặc Thi đua nhân viên). Bỏ qua chữ watermark chéo nền.
+    prompt = `Trích xuất chính xác 100% số liệu SỨC KHỎE NHÂN VIÊN (${periodLabel}) từ các ảnh chụp màn hình app BI (Doanh thu nhân viên và/hoặc BC Thi đua). Bỏ qua chữ watermark chéo nền.
 QUY TẮC BẮT BUỘC:
 1) LOẠI BỎ hoàn toàn dòng N/A, Chưa phân bổ, Khác, hoặc dòng Tổng siêu thị khỏi mảng staff.
 2) ${rosterHint} Hãy khớp đúng mã nhân viên và họ tên tiếng Việt có dấu theo danh sách trên.
 3) Đọc đủ: SL bán (slBan), DT quy đổi thực hiện (dtActual, đơn vị triệu), Target NV (dtTarget nếu có), DT trả chậm (dtTraCham, đơn vị triệu), % Trả chậm (traChamPct), TLPVTC (tlpvtcPct).
-4) Nếu ảnh có bảng thi đua theo nhân viên, đọc đủ tất cả các ngành hàng thi đua của từng nhân viên (KHÔNG phân biệt chính/phụ).
+4) QUAN TRỌNG NHẤT — MẢNG "storePrograms": Đọc ĐỦ 100% TẤT CẢ các chương trình thi đua xuất hiện trong ảnh BC Thi đua, BAO GỒM CẢ những chương trình có Thực hiện = 0,00 hoặc ghi "Chưa có số nhân viên cho chương trình này" (KHÔNG ĐƯỢC BỎ SÓT BẤT KỲ MÔN NÀO, KHÔNG phân biệt chính/phụ). Mỗi phần tử gồm tên chương trình (name), đơn vị (DT hoặc SL) và Target siêu thị (storeTarget).
+5) Trong mảng staff[].programs, ghi các chương trình mà nhân viên đó có số liệu (dùng tên chương trình giống hệt trong storePrograms).
 Trả về ĐÚNG 1 JSON object:
-{"dateStr":"DD/MM/YYYY hoặc null","timeStr":"HH:MM hoặc null","elapsedDays":số nguyên hoặc null,"totalDays":số nguyên hoặc null,"staff":[{"id":"mã NV","name":"họ tên tiếng Việt","slBan":số nguyên hoặc null,"dtActual":số triệu hoặc null,"dtTarget":số triệu hoặc null,"dtTraCham":số triệu hoặc null,"traChamPct":số % hoặc null,"tlpvtcPct":số % hoặc null,"programs":[{"name":"tên ngành hàng","unit":"DT hoặc SL","actual":số,"target":số}]}]}`;
+{"dateStr":"DD/MM/YYYY hoặc null","timeStr":"HH:MM hoặc null","elapsedDays":số nguyên hoặc null,"totalDays":số nguyên hoặc null,"storePrograms":[{"name":"tên chương trình","unit":"DT hoặc SL","storeTarget":số target siêu thị}],"staff":[{"id":"mã NV","name":"họ tên tiếng Việt","slBan":số nguyên hoặc null,"dtActual":số triệu hoặc null,"dtTarget":số triệu hoặc null,"dtTraCham":số triệu hoặc null,"traChamPct":số % hoặc null,"tlpvtcPct":số % hoặc null,"programs":[{"name":"tên chương trình","unit":"DT hoặc SL","actual":số,"target":số}]}]}`;
   } else {
     prompt = `Trích xuất chính xác 100% số liệu từ ảnh chụp màn hình app BI "Doanh thu hợp nhất" (chế độ REALTIME HÔM NAY). Bỏ qua chữ watermark chéo nền. Trả về ĐÚNG 1 JSON object:
 {"dateStr":"DD/MM/YYYY hoặc null","timeStr":"HH:MM hoặc null","timeProgressPct":số % tiến độ giờ bán hoặc null,"dtToday":số triệu hoặc null,"dkToday":số triệu hoặc null,"targetToday":số triệu hoặc null,"htTodayPct":số % hoặc null,"ssgToday":số % có dấu +/- hoặc null,"tlpvtcToday":số % hoặc null,"traChamToday":số % hoặc null,"programs":[{"name":"tên tiếng Việt có dấu","unit":"DT hoặc SL","actual":số,"target":số,"htPct":số %}]}

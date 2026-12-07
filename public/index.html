@@ -476,6 +476,7 @@
           targetMonth: 3000, lkMonth: 0, dkMonth: 0, htMonthPctOverride: null, tlpvtcMonth: 0, traChamLk: null,
           realtimePrograms: [],
           luykePrograms: [],
+          staffStorePrograms: [],
           staffPeriod: 'luyke',
           staffList: (STAFF_ROSTERS[meta.code] || []).map(emp => ({
             id: emp.id,
@@ -648,22 +649,52 @@
         const storeTargetBase = staffPeriod === 'luyke' ? targetMonth : targetToday;
         const autoTargetPerStaff = storeTargetBase > 0 ? Math.ceil(storeTargetBase / staffCount) : 0;
 
-        // Collect all unique staff competition program names (unified, NO main/secondary split)
+        // Collect ALL unique competition programs (including 0-sales programs from storePrograms & store tabs)
+        const normProgKey = (nm) => String(nm || '')
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/đ/g, 'd')
+          .replace(/^t\d{1,2}\s*[-–:]\s*/i, '')
+          .replace(/[^a-z0-9]+/g, ' ')
+          .trim();
+
         const staffProgNames = [];
+        const progKeyToDisplay = {};
         const progTargetMap = {};
+
+        const registerProg = (rawName, nvTargetVal, storeTargetVal) => {
+          const cleanName = String(rawName || '').trim();
+          if (!cleanName) return null;
+          const k = normProgKey(cleanName);
+          if (!k) return null;
+          if (!progKeyToDisplay[k]) {
+            progKeyToDisplay[k] = cleanName;
+            staffProgNames.push(cleanName);
+          }
+          const disp = progKeyToDisplay[k];
+          if (Number(nvTargetVal) > 0) {
+            progTargetMap[disp] = Number(nvTargetVal);
+          } else if (Number(storeTargetVal) > 0 && !progTargetMap[disp]) {
+            const divided = Number(storeTargetVal) / staffCount;
+            progTargetMap[disp] = divided >= 10 ? Math.round(divided * 10) / 10 : Math.round(divided * 100) / 100;
+          }
+          return disp;
+        };
+
+        // 1) All programs read directly from BC Thi đua (including 0-sales ones)
+        (s.staffStorePrograms || []).forEach(sp => {
+          registerProg(sp.name, 0, sp.storeTarget);
+        });
+        // 2) Fallback / additional programs from Lũy kế or Realtime store tab
         const storeProgsBase = staffPeriod === 'luyke' ? (s.luykePrograms || []) : (s.realtimePrograms || []);
         storeProgsBase.forEach(sp => {
-          if (sp.name && !staffProgNames.includes(sp.name)) staffProgNames.push(sp.name);
-          if (sp.name && Number(sp.target) > 0) {
-            progTargetMap[sp.name] = Math.ceil(Number(sp.target) / staffCount);
-          }
+          registerProg(sp.name, 0, sp.target);
         });
+        // 3) Programs present on individual employees (prefer explicit employee target if provided)
         validStaff.forEach(emp => {
           (emp.programs || []).forEach(p => {
-            if (p.name && !staffProgNames.includes(p.name)) staffProgNames.push(p.name);
-            if (p.name && Number(p.target) > 0 && !progTargetMap[p.name]) {
-              progTargetMap[p.name] = Number(p.target);
-            }
+            registerProg(p.name, p.target, 0);
           });
         });
 
@@ -688,12 +719,13 @@
 
           const progMap = {};
           (emp.programs || []).forEach(p => {
+            const dispName = progKeyToDisplay[normProgKey(p.name)] || p.name;
             const pAct = Number(p.actual) || 0;
-            const pTgt = Number(p.target) > 0 ? Number(p.target) : (progTargetMap[p.name] || 0);
+            const pTgt = Number(p.target) > 0 ? Number(p.target) : (progTargetMap[dispName] || 0);
             const pProj = staffPeriod === 'luyke' ? (pAct / elapsed) * total : (tp > 0 ? (pAct / (tp / 100)) : pAct);
             const pHt = pTgt > 0 ? (staffPeriod === 'luyke' ? (pProj / pTgt) * 100 : (pAct / pTgt) * 100) : 0;
             const pPass = staffPeriod === 'luyke' ? (pTgt > 0 ? pProj >= pTgt : pAct > 0) : (pHt >= tp);
-            progMap[p.name] = { ...p, actual: pAct, target: pTgt, proj: pProj, htPct: pHt, pass: pPass };
+            progMap[dispName] = { ...p, name: dispName, actual: pAct, target: pTgt, proj: pProj, htPct: pHt, pass: pPass };
           });
 
           const progs = staffProgNames.map(pName => {
@@ -852,7 +884,7 @@
             }
             const rosterHint = isStaff ? `Danh sách NV kho ${st.code}: ${(st.staffList || []).map(r => `${r.id} - ${r.name}`).join('; ')}.` : '';
             const prompt = isStaff
-              ? `Trích xuất chính xác 100% số liệu SỨC KHỎE NHÂN VIÊN (${st.staffPeriod === 'realtime' ? 'REALTIME NGÀY' : 'LŨY KẾ THÁNG'}) từ ảnh BI. Bỏ qua watermark. LOẠI BỎ dòng N/A, Chưa phân bổ, Tổng ST. ${rosterHint} Đọc đủ mọi ngành hàng thi đua của từng NV (không phân chính phụ). Trả về JSON: {"dateStr":"DD/MM/YYYY","timeStr":"HH:MM","elapsedDays":null,"totalDays":null,"staff":[{"id":"","name":"","dtActual":0,"dtTarget":null,"traChamPct":null,"tlpvtcPct":null,"programs":[{"name":"","unit":"DT","actual":0,"target":0}]}]}`
+              ? `Trích xuất chính xác 100% số liệu SỨC KHỎE NHÂN VIÊN (${st.staffPeriod === 'realtime' ? 'REALTIME NGÀY' : 'LŨY KẾ THÁNG'}) từ ảnh BI. Bỏ qua watermark. LOẠI BỎ dòng N/A, Chưa phân bổ, Tổng ST. ${rosterHint} BẮT BUỘC đọc ĐỦ 100% TẤT CẢ các chương trình thi đua trong ảnh (kể cả môn thực hiện = 0 hoặc ghi "Chưa có số nhân viên cho chương trình này") vào mảng storePrograms. Trả về JSON: {"dateStr":"DD/MM/YYYY","timeStr":"HH:MM","elapsedDays":null,"totalDays":null,"storePrograms":[{"name":"","unit":"DT","storeTarget":0}],"staff":[{"id":"","name":"","slBan":null,"dtActual":0,"dtTarget":null,"dtTraCham":null,"traChamPct":null,"tlpvtcPct":null,"programs":[{"name":"","unit":"DT","actual":0,"target":0}]}]}`
               : (isLK
                 ? `Trích xuất chính xác 100% số liệu từ ảnh chụp màn hình app BI (LŨY KẾ). Bỏ qua watermark. Trả về JSON: {"dateStr":"DD/MM/YYYY","timeStr":"HH:MM","elapsedDays":null,"totalDays":null,"lkMonth":null,"dkMonth":null,"targetMonth":null,"htMonthPct":null,"tlpvtcMonth":null,"traChamLk":null,"programs":[{"name":"","unit":"DT","actual":0,"target":0,"htProjPct":0}]}`
                 : `Trích xuất chính xác 100% số liệu từ ảnh chụp màn hình app BI (REALTIME). Bỏ qua watermark. Trả về JSON: {"dateStr":"DD/MM/YYYY","timeStr":"HH:MM","timeProgressPct":null,"dtToday":null,"dkToday":null,"targetToday":null,"htTodayPct":null,"ssgToday":null,"tlpvtcToday":null,"traChamToday":null,"programs":[{"name":"","unit":"DT","actual":0,"target":0,"htPct":0}]}`);
@@ -910,6 +942,16 @@
             const td = parseNumVi(data.totalDays);
             if (ed !== null) st.elapsedDays = ed;
             if (td !== null) st.totalDays = td;
+            const rawStoreProgs = Array.isArray(data.storePrograms) ? data.storePrograms : (Array.isArray(data.programs) ? data.programs : []);
+            if (rawStoreProgs.length > 0) {
+              st.staffStorePrograms = rawStoreProgs
+                .filter(p => p && String(p.name || p.ten || '').trim())
+                .map(p => ({
+                  name: String(p.name || p.ten || '').trim(),
+                  unit: String(p.unit || 'DT').toUpperCase() === 'SL' ? 'SL' : 'DT',
+                  storeTarget: parseNumVi(p.storeTarget ?? p.target ?? p.chiTieu) || 0
+                }));
+            }
             const normS = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
             const rawStaffArr = Array.isArray(data.staff) ? data.staff : (Array.isArray(data.employees) ? data.employees : (Array.isArray(data.nhanVien) ? data.nhanVien : []));
             if (rawStaffArr.length > 0) {
@@ -1004,7 +1046,7 @@
               document.getElementById('aiErrorText').textContent = 'AI đã đọc ảnh nhưng không trích xuất được dòng nhân viên nào. Hãy chụp ảnh rõ nét hơn (có cột Tên/Mã NV và Doanh thu) rồi bấm Đọc lại.';
               showToast('Chưa đọc được dòng nhân viên nào từ ảnh!');
             } else {
-              showToast(`Kho ${st.code}: AI đã cập nhật ${staffHit} NV${staffProgTotal > 0 ? ` (+ ${staffProgTotal} chỉ số thi đua)` : ''}!`);
+              showToast(`Kho ${st.code}: AI đã cập nhật ${staffHit} NV · ${(st.staffStorePrograms || []).length || staffProgTotal} môn thi đua!`);
             }
           } else {
             showToast(`Kho ${st.code}: AI đã cập nhật ${revHit > 0 ? 'Doanh thu' : ''}${revHit > 0 && progHit > 0 ? ' + ' : ''}${progHit > 0 ? progHit + ' ngành Thi đua' : ''}!`);
@@ -1643,7 +1685,7 @@
           const empColW = (tableW - nameColW - tgtColW) / nvCount;
           const subW = empColW / 3;
 
-          ctx.fillStyle = '#1E293B'; ctx.fillRect(padX, mThY, tableW, 74);
+          ctx.fillStyle = '#1E293B'; ctx.fillRect(padX, mThY, tableW, sec2ThH);
           ctx.fillStyle = '#F1F5F9'; ctx.fillRect(padX + nameColW + tgtColW, mThY + 74, tableW - nameColW - tgtColW, 58);
           ctx.fillStyle = '#FFFFFF'; ctx.font = `800 30px ${FONT}`; ctx.textAlign = 'left';
           ctx.fillText('Ngành Hàng Thi Đua', padX + 32, mThY + sec2ThH / 2);
