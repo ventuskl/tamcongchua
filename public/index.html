@@ -784,29 +784,58 @@
       // =====================================================
       // DUAL-MODE AI EXTRACTION (Vercel /api/analyze OR Direct Gemini Key)
       // =====================================================
-      function fileToResizedBase64(file) {
+      function fileToResizedBase64(file, maxW = 1400, quality = 0.84, maxH = 3800) {
         return new Promise((resolve, reject) => {
           const img = new Image();
           const url = URL.createObjectURL(file);
           img.onload = () => {
             URL.revokeObjectURL(url);
-            const maxW = 1600;
-            const scale = img.width > maxW ? (maxW / img.width) : 1;
-            const w = Math.round(img.width * scale);
-            const h = Math.round(img.height * scale);
+            // Auto-detect wide horizontal matrix screenshots (e.g. 38-column tables) to preserve crisp horizontal text
+            const isWideMatrix = img.width > img.height * 1.25;
+            const effMaxW = isWideMatrix ? Math.max(maxW, 2400) : maxW;
+            const effMaxH = isWideMatrix ? Math.max(maxH, 2400) : maxH;
+            const scaleW = img.width > effMaxW ? (effMaxW / img.width) : 1;
+            const scaleH = img.height > effMaxH ? (effMaxH / img.height) : 1;
+            const scale = Math.min(scaleW, scaleH);
+            const w = Math.max(1, Math.round(img.width * scale));
+            const h = Math.max(1, Math.round(img.height * scale));
             const c = document.getElementById('resizeCanvas');
             c.width = w; c.height = h;
             const ctx = c.getContext('2d');
             ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, w, h);
             ctx.drawImage(img, 0, 0, w, h);
-            resolve(c.toDataURL('image/jpeg', 0.90).split(',')[1]);
+            resolve(c.toDataURL('image/jpeg', quality).split(',')[1]);
           };
           img.onerror = (err) => { URL.revokeObjectURL(url); reject(err); };
           img.src = url;
         });
       }
 
-      async function resolveFlashModel(apiKey) {
+      async function compressImagesToBudget(files, maxTotalChars = 3400000) {
+        const n = files.length;
+        let maxW = n <= 2 ? 1500 : (n <= 4 ? 1280 : (n <= 6 ? 1080 : 940));
+        let maxH = n <= 2 ? 4200 : (n <= 4 ? 3400 : (n <= 6 ? 2800 : 2400));
+        let quality = n <= 2 ? 0.86 : (n <= 4 ? 0.78 : (n <= 6 ? 0.70 : 0.62));
+
+        let imagesB64 = [];
+        let totalChars = 0;
+
+        for (let attempt = 0; attempt < 5; attempt++) {
+          imagesB64 = [];
+          for (let i = 0; i < n; i++) {
+            imagesB64.push(await fileToResizedBase64(files[i], maxW, quality, maxH));
+          }
+          totalChars = imagesB64.reduce((acc, s) => acc + s.length, 0);
+          if (totalChars <= maxTotalChars) break;
+          // Step down dimensions and JPEG quality proportionally to fit under Vercel 4.5MB limit
+          maxW = Math.max(680, Math.round(maxW * 0.82));
+          maxH = Math.max(1600, Math.round(maxH * 0.82));
+          quality = Math.max(0.42, +(quality - 0.10).toFixed(2));
+        }
+        return { imagesB64, totalChars };
+      }
+
+            async function resolveFlashModel(apiKey) {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
         const j = await r.json();
         if (!r.ok || !Array.isArray(j.models)) return 'gemini-3.5-flash-lite';
@@ -834,47 +863,176 @@
         const tick = setInterval(() => { timerTxt.textContent = `${((Date.now() - t0) / 1000).toFixed(1)}s`; }, 200);
 
         try {
-          const imagesB64 = [];
-          for (let i = 0; i < files.length; i++) imagesB64.push(await fileToResizedBase64(files[i]));
-          bar.style.width = '55%';
-          statusTxt.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> AI đang đọc số liệu Kho ${st.code}...`;
+          statusTxt.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Đang nén thông minh ${files.length} ảnh...`;
           if (window.lucide) lucide.createIcons();
 
-          let data = null;
+          const { imagesB64, totalChars } = await compressImagesToBudget(files, 3400000);
+          const totalMB = (totalChars / (1024 * 1024)).toFixed(2);
+          bar.style.width = '50%';
+          statusTxt.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> AI đang đọc ${imagesB64.length} ảnh (${totalMB} MB) — Kho ${st.code}...`;
+          if (window.lucide) lucide.createIcons();
 
-          // 1) Try Vercel Serverless Proxy first (when deployed on a real web domain)
-          if (location.protocol.startsWith('http') && !location.hostname.includes('usercontent') && !location.hostname.includes('about')) {
-            try {
-              const sResp = await fetch('/api/analyze', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  managerId: currentUser.managerId,
-                  storeCode: st.code,
-                  mode: activeModule,
-                  images: imagesB64,
-                  roster: isStaff ? (st.staffList || []).map(x => ({ id: x.id, name: x.name })) : undefined,
-                  staffPeriod: isStaff ? (st.staffPeriod || 'luyke') : undefined
-                })
-              });
-              if (sResp.ok) {
-                const j = await sResp.json();
-                if (j && j.data) data = j.data;
-              } else if (sResp.status !== 404) {
-                const j = await sResp.json().catch(() => ({}));
-                throw new Error(j.error || `Server HTTP ${sResp.status}`);
-              }
-            } catch (serverErr) {
-              if (!/404|Failed to fetch|NetworkError/i.test(String(serverErr.message || serverErr))) {
-                throw serverErr;
+          const callAiBatch = async (batchImages) => {
+            let batchData = null;
+            // 1) Try Vercel Serverless Proxy first (when deployed on a real web domain)
+            if (location.protocol.startsWith('http') && !location.hostname.includes('usercontent') && !location.hostname.includes('about')) {
+              try {
+                const sResp = await fetch('/api/analyze', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    managerId: currentUser.managerId,
+                    storeCode: st.code,
+                    mode: activeModule,
+                    images: batchImages,
+                    roster: isStaff ? (st.staffList || []).map(x => ({ id: x.id, name: x.name })) : undefined,
+                    staffPeriod: isStaff ? (st.staffPeriod || 'luyke') : undefined
+                  })
+                });
+                if (sResp.ok) {
+                  const j = await sResp.json();
+                  if (j && j.data) batchData = j.data;
+                } else if (sResp.status !== 404) {
+                  const j = await sResp.json().catch(() => ({}));
+                  const err = new Error(j.error || `Server HTTP ${sResp.status}`);
+                  err.httpStatus = sResp.status;
+                  throw err;
+                }
+              } catch (serverErr) {
+                if (!/404|Failed to fetch|NetworkError/i.test(String(serverErr.message || serverErr))) {
+                  throw serverErr;
+                }
               }
             }
+
+            // 2) Fallback: Direct Gemini API Key (for local/preview testing)
+            if (!batchData) {
+              const apiKey = getApiKey();
+              if (!apiKey) {
+                const noKeyErr = new Error('NO_API_KEY');
+                noKeyErr.isNoKey = true;
+                throw noKeyErr;
+              }
+              const rosterHint = isStaff ? `Danh sách NV kho ${st.code}: ${(st.staffList || []).map(r => `${r.id} - ${r.name}`).join('; ')}.` : '';
+              const prompt = isStaff
+  ? `Trích xuất chính xác 100% số liệu SỨC KHỎE NHÂN VIÊN (${st.staffPeriod === 'realtime' ? 'REALTIME NGÀY' : 'LŨY KẾ THÁNG'}) từ ảnh BI dọc theo chương trình HOẶC ảnh ma trận ngang nhiều cột (38+ cột). Bỏ qua watermark. LOẠI BỎ dòng N/A, Chưa phân bổ, Tổng ST. ${rosterHint} Đọc thật kỹ từng cột từ trái sang phải (nếu là bảng ngang) hoặc từng khối chương trình (nếu là ảnh dọc). BẮT BUỘC đọc ĐỦ 100% TẤT CẢ các chương trình thi đua trong ảnh (kể cả môn thực hiện = 0, ô trống, hoặc ghi "Chưa có số nhân viên cho chương trình này") vào mảng storePrograms. Trả về JSON: {"dateStr":"DD/MM/YYYY","timeStr":"HH:MM","elapsedDays":null,"totalDays":null,"storePrograms":[{"name":"","unit":"DT","storeTarget":0}],"staff":[{"id":"","name":"","slBan":null,"dtActual":0,"dtTarget":null,"dtTraCham":null,"traChamPct":null,"tlpvtcPct":null,"programs":[{"name":"","unit":"DT","actual":0,"target":0}]}]}`
+                : (isLK
+                  ? `Trích xuất chính xác 100% số liệu từ ảnh chụp màn hình app BI (LŨY KẾ). Bỏ qua watermark. Trả về JSON: {"dateStr":"DD/MM/YYYY","timeStr":"HH:MM","elapsedDays":null,"totalDays":null,"lkMonth":null,"dkMonth":null,"targetMonth":null,"htMonthPct":null,"tlpvtcMonth":null,"traChamLk":null,"programs":[{"name":"","unit":"DT","actual":0,"target":0,"htProjPct":0}]}`
+                  : `Trích xuất chính xác 100% số liệu từ ảnh chụp màn hình app BI (REALTIME). Bỏ qua watermark. Trả về JSON: {"dateStr":"DD/MM/YYYY","timeStr":"HH:MM","timeProgressPct":null,"dtToday":null,"dkToday":null,"targetToday":null,"htTodayPct":null,"ssgToday":null,"tlpvtcToday":null,"traChamToday":null,"programs":[{"name":"","unit":"DT","actual":0,"target":0,"htPct":0}]}`);
+
+              const parts = [{ text: prompt }, ...batchImages.map(b64 => ({ inline_data: { mime_type: 'image/jpeg', data: b64 } }))];
+              const fbModels = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'];
+              async function callG(m) {
+                const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+                  method: 'POST', headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } })
+                });
+                return { r, j: await r.json().catch(() => ({})) };
+              }
+              let lastGMsg = '';
+              for (const mdl of fbModels) {
+                const { r, j } = await callG(mdl);
+                if (r.ok) {
+                  const raw = (j?.candidates?.[0]?.content?.parts?.[0]?.text || '{}').replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+                  batchData = JSON.parse(raw);
+                  break;
+                }
+                lastGMsg = j?.error?.message || `HTTP ${r.status}`;
+                if (r.status === 429 || r.status === 503 || r.status === 500 || r.status === 404 || /high demand|overloaded|unavailable|not found|deprecated/i.test(lastGMsg)) {
+                  continue;
+                }
+                break;
+              }
+              if (!batchData) throw new Error(lastGMsg || 'Tất cả model AI đều đang bận. Bấm Đọc lại sau vài giây.');
+            }
+            return Array.isArray(batchData) ? (batchData[0] || {}) : batchData;
+          };
+
+          const mergeBatchData = (base, next) => {
+            if (!base) return next;
+            if (!next) return base;
+            const out = { ...base };
+            ['dateStr', 'timeStr', 'elapsedDays', 'totalDays', 'timeProgressPct', 'lkMonth', 'dkMonth', 'targetMonth', 'htMonthPct', 'tlpvtcMonth', 'traChamLk', 'dtToday', 'dkToday', 'targetToday', 'htTodayPct', 'ssgToday', 'tlpvtcToday', 'traChamToday'].forEach(k => {
+              if (next[k] !== null && next[k] !== undefined && next[k] !== '') out[k] = next[k];
+            });
+            const mergeArrByName = (a1, a2) => {
+              const map = new Map();
+              (a1 || []).forEach(it => { const k = String(it?.name || it?.ten || '').trim().toLowerCase(); if (k) map.set(k, it); });
+              (a2 || []).forEach(it => { const k = String(it?.name || it?.ten || '').trim().toLowerCase(); if (k) map.set(k, it); });
+              return Array.from(map.values());
+            };
+            if (Array.isArray(next.programs) && next.programs.length) {
+              out.programs = mergeArrByName(out.programs, next.programs);
+            }
+            if (Array.isArray(next.storePrograms) && next.storePrograms.length) {
+              out.storePrograms = mergeArrByName(out.storePrograms, next.storePrograms);
+            }
+            if (Array.isArray(next.staff) && next.staff.length) {
+              const sMap = new Map();
+              const keyOf = (e) => String(e?.id || e?.maNV || e?.name || '').trim().toLowerCase();
+              (out.staff || []).forEach(e => { const k = keyOf(e); if (k) sMap.set(k, { ...e, programs: [...(e.programs || [])] }); });
+              next.staff.forEach(e => {
+                const k = keyOf(e);
+                if (!k) return;
+                if (!sMap.has(k)) {
+                  sMap.set(k, { ...e, programs: [...(e.programs || [])] });
+                } else {
+                  const cur = sMap.get(k);
+                  ['slBan', 'dtActual', 'dtTarget', 'dtTraCham', 'traChamPct', 'tlpvtcPct'].forEach(f => {
+                    if (e[f] !== null && e[f] !== undefined && e[f] !== '') cur[f] = e[f];
+                  });
+                  if (Array.isArray(e.programs) && e.programs.length) {
+                    cur.programs = mergeArrByName(cur.programs, e.programs);
+                  }
+                }
+              });
+              out.staff = Array.from(sMap.values());
+            }
+            return out;
+          };
+
+          // Build batches: if totalChars <= 3.5MB send all at once; if still large, split safely under 2.8MB per batch
+          let chunks = [];
+          if (totalChars <= 3500000) {
+            chunks = [imagesB64];
+          } else {
+            let curChunk = [], curSize = 0;
+            for (const b64 of imagesB64) {
+              if (curChunk.length && (curSize + b64.length > 2800000)) {
+                chunks.push(curChunk);
+                curChunk = []; curSize = 0;
+              }
+              curChunk.push(b64); curSize += b64.length;
+            }
+            if (curChunk.length) chunks.push(curChunk);
           }
 
-          // 2) Fallback: Direct Gemini API Key (for local/preview testing)
-          if (!data) {
-            const apiKey = getApiKey();
-            if (!apiKey) {
+          let data = null;
+          try {
+            if (chunks.length === 1) {
+              try {
+                data = await callAiBatch(chunks[0]);
+              } catch (singleErr) {
+                // Auto-recover if server still returns HTTP 413: split into 2-image chunks
+                if (singleErr && (singleErr.httpStatus === 413 || /413/.test(String(singleErr.message || ''))) && imagesB64.length > 1) {
+                  chunks = [];
+                  for (let i = 0; i < imagesB64.length; i += 2) chunks.push(imagesB64.slice(i, i + 2));
+                } else {
+                  throw singleErr;
+                }
+              }
+            }
+            if (!data) {
+              for (let ci = 0; ci < chunks.length; ci++) {
+                bar.style.width = `${Math.min(92, 45 + Math.round(((ci + 1) / chunks.length) * 45))}%`;
+                statusTxt.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> AI đang đọc đợt ${ci + 1}/${chunks.length} (${chunks[ci].length} ảnh) — Kho ${st.code}...`;
+                if (window.lucide) lucide.createIcons();
+                const partData = await callAiBatch(chunks[ci]);
+                data = mergeBatchData(data, partData);
+              }
+            }
+          } catch (batchErr) {
+            if (batchErr && batchErr.isNoKey) {
               clearInterval(tick);
               loadWrap.classList.add('hidden');
               document.getElementById('inpApiKey').value = '';
@@ -882,37 +1040,7 @@
               showToast('Chế độ xem thử cần nhập Gemini API Key (trên Vercel sẽ dùng Key chung của máy chủ).');
               return;
             }
-            const rosterHint = isStaff ? `Danh sách NV kho ${st.code}: ${(st.staffList || []).map(r => `${r.id} - ${r.name}`).join('; ')}.` : '';
-            const prompt = isStaff
-              ? `Trích xuất chính xác 100% số liệu SỨC KHỎE NHÂN VIÊN (${st.staffPeriod === 'realtime' ? 'REALTIME NGÀY' : 'LŨY KẾ THÁNG'}) từ ảnh BI. Bỏ qua watermark. LOẠI BỎ dòng N/A, Chưa phân bổ, Tổng ST. ${rosterHint} BẮT BUỘC đọc ĐỦ 100% TẤT CẢ các chương trình thi đua trong ảnh (kể cả môn thực hiện = 0 hoặc ghi "Chưa có số nhân viên cho chương trình này") vào mảng storePrograms. Trả về JSON: {"dateStr":"DD/MM/YYYY","timeStr":"HH:MM","elapsedDays":null,"totalDays":null,"storePrograms":[{"name":"","unit":"DT","storeTarget":0}],"staff":[{"id":"","name":"","slBan":null,"dtActual":0,"dtTarget":null,"dtTraCham":null,"traChamPct":null,"tlpvtcPct":null,"programs":[{"name":"","unit":"DT","actual":0,"target":0}]}]}`
-              : (isLK
-                ? `Trích xuất chính xác 100% số liệu từ ảnh chụp màn hình app BI (LŨY KẾ). Bỏ qua watermark. Trả về JSON: {"dateStr":"DD/MM/YYYY","timeStr":"HH:MM","elapsedDays":null,"totalDays":null,"lkMonth":null,"dkMonth":null,"targetMonth":null,"htMonthPct":null,"tlpvtcMonth":null,"traChamLk":null,"programs":[{"name":"","unit":"DT","actual":0,"target":0,"htProjPct":0}]}`
-                : `Trích xuất chính xác 100% số liệu từ ảnh chụp màn hình app BI (REALTIME). Bỏ qua watermark. Trả về JSON: {"dateStr":"DD/MM/YYYY","timeStr":"HH:MM","timeProgressPct":null,"dtToday":null,"dkToday":null,"targetToday":null,"htTodayPct":null,"ssgToday":null,"tlpvtcToday":null,"traChamToday":null,"programs":[{"name":"","unit":"DT","actual":0,"target":0,"htPct":0}]}`);
-
-            const parts = [{ text: prompt }, ...imagesB64.map(b64 => ({ inline_data: { mime_type: 'image/jpeg', data: b64 } }))];
-            const fbModels = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'];
-            async function callG(m) {
-              const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } })
-              });
-              return { r, j: await r.json().catch(() => ({})) };
-            }
-            let lastGMsg = '';
-            for (const mdl of fbModels) {
-              const { r, j } = await callG(mdl);
-              if (r.ok) {
-                const raw = (j?.candidates?.[0]?.content?.parts?.[0]?.text || '{}').replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
-                data = JSON.parse(raw);
-                break;
-              }
-              lastGMsg = j?.error?.message || `HTTP ${r.status}`;
-              if (r.status === 429 || r.status === 503 || r.status === 500 || r.status === 404 || /high demand|overloaded|unavailable|not found|deprecated/i.test(lastGMsg)) {
-                continue;
-              }
-              break;
-            }
-            if (!data) throw new Error(lastGMsg || 'Tất cả model AI đều đang bận. Bấm Đọc lại sau vài giây.');
+            throw batchErr;
           }
 
           // Helper: parse both JS numbers and Vietnamese/English numeric strings ("85,5", "1.234,5", "55.3%")
