@@ -1446,6 +1446,126 @@
       // =====================================================
       // LIVE PREVIEW
       // =====================================================
+      // Classify competition programs into 3 groups: CE (8), ICT (4), Dịch Vụ (6)
+      const STAFF_3_GROUPS_DEF = [
+        {
+          key: 'ce',
+          title: 'BẢNG 1: CE (ĐIỆN TỬ - ĐIỆN LẠNH - GIA DỤNG)',
+          headerBg: '#0F766E',
+          subBg: '#115E59',
+          items: [
+            { label: 'CE Samsung', unit: 'DT', match: ['ce samsung'] },
+            { label: 'Máy giặt, Máy sấy, Máy rửa chén', unit: 'DT', match: ['may giat', 'may say', 'may rua chen'] },
+            { label: 'Máy lọc nước', unit: 'DT', match: ['may loc nuoc'] },
+            { label: 'Hút bụi / Máy Lọc KK / Hút ẩm / Tạo ẩm', unit: 'DT', match: ['hut bui', 'may loc kk', 'hut am', 'tao am'] },
+            { label: 'Tivi TCL', unit: 'DT', match: ['tivi tcl', 'tv tcl'] },
+            { label: 'Điện tử', unit: 'DT', match: ['dien tu'] },
+            { label: 'Tủ lạnh, Tủ đông, Tủ mát', unit: 'DT', match: ['tu lanh', 'tu dong', 'tu mat'] },
+            { label: 'Máy Lạnh', unit: 'SL', match: ['may lanh', 'dieu hoa'] }
+          ]
+        },
+        {
+          key: 'ict',
+          title: 'BẢNG 2: ICT (ĐIỆN THOẠI - TABLET - LAPTOP - LOA)',
+          headerBg: '#0369A1',
+          subBg: '#075985',
+          items: [
+            { label: 'Tablet & Điện thoại Android', unit: 'DT', match: ['tablet', 'android'] },
+            { label: 'Điện thoại Vivo & Realme', unit: 'DT', match: ['vivo', 'realme'] },
+            { label: 'Laptop', unit: 'DT', match: ['laptop'] },
+            { label: 'Loa', unit: 'DT', match: ['loa'] }
+          ]
+        },
+        {
+          key: 'dv',
+          title: 'BẢNG 3: DỊCH VỤ (BẢO HIỂM - SIM - TRẢ CHẬM - TÀI CHÍNH)',
+          headerBg: '#6D28D9',
+          subBg: '#5B21B6',
+          items: [
+            { label: 'Bảo hiểm tổng', unit: 'DT', match: ['bao hiem tong', 'bh tong'] },
+            { label: 'Sim + VAS', unit: 'DT', match: ['sim', 'vas'] },
+            { label: 'Trả chậm Home Credit', unit: 'DT', match: ['home credit', 'homecredit'] },
+            { label: 'Bảo hiểm NCC', unit: 'DT', match: ['bao hiem ncc', 'bh ncc'] },
+            { label: 'Trả chậm (Không tính HC) & Ví trả sau', unit: 'DT', match: ['khong tinh hc', 'vi tra sau'] },
+            { label: 'Vay tiền mặt & Mở thẻ', unit: 'DT', match: ['vay tien mat', 'mo the'] }
+          ]
+        }
+      ];
+
+      function normProgStr(nm) {
+        return String(nm || '')
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/đ/g, 'd')
+          .replace(/^t\d{1,2}\s*[-–:]\s*/i, '')
+          .replace(/[^a-z0-9]+/g, ' ')
+          .trim();
+      }
+
+      function groupStaffPrograms3(progNames, staffRows, onlyWeak) {
+        const filtered = (progNames || []).filter(pName => {
+          if (!onlyWeak) return true;
+          return (staffRows || []).some(r => {
+            const p = r.progMap[pName];
+            return !p || !p.pass;
+          });
+        });
+
+        const buckets = STAFF_3_GROUPS_DEF.map(g => ({ ...g, cols: [] }));
+        const used = new Set();
+
+        // First place known programs in exact canonical order
+        STAFF_3_GROUPS_DEF.forEach((g, gi) => {
+          g.items.forEach(def => {
+            const found = filtered.find(pName => {
+              if (used.has(pName)) return false;
+              const k = normProgStr(pName);
+              // Special guard: 'dien tu' should not match 'dien thoai'
+              if (def.match.includes('dien tu')) {
+                return k === 'dien tu' || k.startsWith('dien tu ');
+              }
+              if (def.match.includes('loa')) {
+                return k === 'loa' || k.startsWith('loa ');
+              }
+              return def.match.some(m => k.includes(m));
+            });
+            if (found) {
+              used.add(found);
+              const sample = (staffRows || []).map(r => r.progMap[found]).find(Boolean);
+              buckets[gi].cols.push({
+                rawName: found,
+                label: found,
+                unit: (sample && sample.unit) ? sample.unit : def.unit,
+                targetNv: sample ? sample.target : 0
+              });
+            }
+          });
+        });
+
+        // Any extra/new programs not in the 18 canonical ones -> append to Dịch Vụ (or CE if appliance)
+        filtered.forEach(pName => {
+          if (used.has(pName)) return;
+          const k = normProgStr(pName);
+          const sample = (staffRows || []).map(r => r.progMap[pName]).find(Boolean);
+          const colObj = {
+            rawName: pName,
+            label: pName,
+            unit: (sample && sample.unit) ? sample.unit : 'DT',
+            targetNv: sample ? sample.target : 0
+          };
+          if (/tivi|tu lanh|may giat|may lanh|loc nuoc|gia dung|bep|noi|quat|samsung|panasonic|lg|aqua|toshiba/.test(k)) {
+            buckets[0].cols.push(colObj);
+          } else if (/dien thoai|iphone|apple|laptop|tablet|dong ho|smartwatch|phu kien|tai nghe|loa/.test(k)) {
+            buckets[1].cols.push(colObj);
+          } else {
+            buckets[2].cols.push(colObj);
+          }
+        });
+
+        return buckets;
+      }
+
       function renderPreview() {
         const m = calcStoreMetrics(currentStore());
         const isDMX = /^(ĐM|DM)/i.test(m.channel);
@@ -1464,6 +1584,7 @@
             const barCol = r.onPace ? '#10B981' : (r.nearGoal ? '#F59E0B' : '#E11D48');
             const barW = Math.min(100, Math.max(r.htPct > 0 ? 4 : 0, r.htPct));
             const progPillCls = r.progPassPct >= 50 ? 'bg-emerald-50 text-emerald-700' : (r.progPassPct >= 20 ? 'bg-amber-50 text-amber-700' : 'bg-amber-50/80 text-amber-800');
+            const progLabel = `${fmtPct1(r.progPassPct)} (${r.passProgCount}/${r.totalProgCount} môn)`;
             return `
               <tr class="${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'} border-t border-slate-100">
                 <td class="py-2.5 px-2 text-center text-xs font-extrabold text-slate-700">${rankBadge}</td>
@@ -1476,40 +1597,63 @@
                 <td class="py-2.5 px-2 min-w-[115px]"><div class="flex items-center gap-1.5"><div class="flex-1 h-2 bg-slate-200 rounded-full overflow-hidden"><div class="h-full rounded-full" style="width:${barW.toFixed(1)}%;background:${barCol}"></div></div><span class="text-[11px] font-extrabold text-slate-800 shrink-0">${fmtPct1(r.htPct)}</span></div></td>
                 <td class="py-2.5 px-2 text-center text-xs font-bold text-slate-700">${fmtVi(r.dtTraCham, 1, 10000)}</td>
                 <td class="py-2.5 px-2 text-center text-xs font-bold text-sky-700">${fmtPct1(r.traChamPct)}</td>
-                <td class="py-2.5 px-2 text-center"><span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold ${progPillCls}">${fmtPct1(r.progPassPct)}</span></td>
+                <td class="py-2.5 px-2 text-center whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold ${progPillCls}">${progLabel}</span></td>
               </tr>`;
           }).join('');
 
-          const staffHeadersTop = m.staffRows.map(r => `<th colspan="3" class="py-2 px-1.5 text-center border-l border-slate-700 text-[10px] font-extrabold text-white whitespace-nowrap">${r.id} - ${r.name}</th>`).join('');
-          const staffHeadersSub = m.staffRows.map(() => `<th class="py-1.5 px-1 text-center border-l border-slate-200 text-[9px] font-bold text-slate-500">TH</th><th class="py-1.5 px-1 text-center text-[9px] font-bold text-slate-500">DK</th><th class="py-1.5 px-1 text-center text-[9px] font-bold text-slate-500">ĐG</th>`).join('');
+          const grouped3 = groupStaffPrograms3(m.staffProgNames, m.staffRows, staffOnlyWeakFilter);
 
-          const revRowCells = m.staffRows.map(r => {
-            const isGood = r.onPace;
-            return `<td class="py-2 px-1 text-center border-l border-slate-200 text-[11px] font-extrabold text-slate-800">${fmtVi(r.dtActual, 1, 10000)}</td><td class="py-2 px-1 text-center text-[11px] font-bold text-slate-600">${fmtVi(r.dtProj, 1, 10000)}</td><td class="py-2 px-1 text-center text-[10px] font-black ${isGood ? 'text-emerald-600' : 'text-rose-600'}">${isGood ? 'TỐT' : 'YẾU'}</td>`;
-          }).join('');
+          const renderTransposedGroupHtml = (grp) => {
+            const cols = grp.cols;
+            const colHdrTop = cols.map((c, ci) => `
+              <th colspan="3" class="py-2 px-1.5 text-center border-l border-white/20 text-[10px] font-extrabold text-white min-w-[130px]">
+                <div class="leading-tight">${ci + 1}. ${c.label} <span class="opacity-80">[${c.unit}]</span></div>
+                <div class="text-[9px] font-bold text-amber-200 mt-0.5">Target NV: ${fmtVi(c.targetNv, 1, 10000)}</div>
+              </th>`).join('');
+            const colHdrSub = cols.map(() => `
+              <th class="py-1.5 px-1 text-center border-l border-slate-200 text-[9px] font-bold text-slate-500">TH</th>
+              <th class="py-1.5 px-1 text-center text-[9px] font-bold text-slate-500">DK</th>
+              <th class="py-1.5 px-1 text-center text-[9px] font-bold text-slate-500">ĐG</th>`).join('');
 
-          const progNamesFiltered = (m.staffProgNames || []).filter(pName => {
-            if (!staffOnlyWeakFilter) return true;
-            return m.staffRows.some(r => {
-              const p = r.progMap[pName];
-              return !p || !p.pass;
-            });
-          });
-
-          const matrixProgRowsHtml = progNamesFiltered.map((pName, pIdx) => {
-            const sampleP = m.staffRows.map(r => r.progMap[pName]).find(Boolean);
-            const tgtNv = sampleP ? sampleP.target : 0;
-            const cells = m.staffRows.map(r => {
-              const p = r.progMap[pName] || { actual: 0, proj: 0, pass: false };
-              return `<td class="py-2 px-1 text-center border-l border-slate-200 text-[11px] font-bold text-slate-800">${fmtVi(p.actual, 1, 10000)}</td><td class="py-2 px-1 text-center text-[11px] text-slate-500">${fmtVi(p.proj, 1, 10000)}</td><td class="py-2 px-1 text-center text-[10px] font-black ${p.pass ? 'text-emerald-600' : 'text-rose-600'}">${p.pass ? 'TỐT' : 'YẾU'}</td>`;
+            const empRowsHtml = m.staffRows.map((r, rIdx) => {
+              const cells = cols.map(c => {
+                const p = r.progMap[c.rawName] || { actual: 0, proj: 0, pass: false };
+                return `<td class="py-2 px-1 text-center border-l border-slate-200 text-[11px] font-bold text-slate-800">${fmtVi(p.actual, 1, 10000)}</td><td class="py-2 px-1 text-center text-[11px] text-slate-500">${fmtVi(p.proj, 1, 10000)}</td><td class="py-2 px-1 text-center text-[10px] font-black ${p.pass ? 'text-emerald-600' : 'text-rose-600'}">${p.pass ? 'TỐT' : 'YẾU'}</td>`;
+              }).join('');
+              return `
+                <tr class="${rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'} border-t border-slate-200">
+                  <td class="py-2 px-2.5 text-left text-xs font-extrabold text-slate-900 whitespace-nowrap sticky left-0 ${rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}">${r.id} - ${r.name}</td>
+                  ${cells}
+                </tr>`;
             }).join('');
+
             return `
-              <tr class="${pIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'} border-t border-slate-200">
-                <td class="py-2 px-2.5 text-left text-xs font-bold text-slate-900 whitespace-nowrap">${pIdx + 1}. ${pName}</td>
-                <td class="py-2 px-2 text-center text-xs font-extrabold text-sky-700">${fmtVi(tgtNv, 1, 10000)}</td>
-                ${cells}
-              </tr>`;
-          }).join('');
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="px-3.5 py-2 text-white flex items-center justify-between gap-2" style="background:${grp.headerBg}">
+                  <h4 class="text-xs font-black uppercase">${grp.title}</h4>
+                  <span class="px-2 py-0.5 rounded-md bg-white/20 text-[10px] font-extrabold shrink-0">${cols.length} môn</span>
+                </div>
+                ${cols.length ? `
+                <div class="overflow-x-auto">
+                  <table class="w-full border-collapse">
+                    <thead>
+                      <tr style="background:${grp.subBg}" class="text-white">
+                        <th rowspan="2" class="py-2 px-2.5 text-left text-[11px] font-extrabold whitespace-nowrap">Nhân Viên (${m.staffRows.length} NV)</th>
+                        ${colHdrTop}
+                      </tr>
+                      <tr class="bg-slate-100 border-b border-slate-200">
+                        ${colHdrSub}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${empRowsHtml || `<tr><td colspan="${1 + cols.length * 3}" class="py-4 text-center text-xs text-slate-400">Chưa có dữ liệu nhân viên.</td></tr>`}
+                    </tbody>
+                  </table>
+                </div>` : `<div class="py-4 px-3 text-center text-xs text-slate-400">Chưa có môn thi đua nào trong nhóm này (gửi ảnh BC Thi đua để AI tự điền).</div>`}
+              </div>`;
+          };
+
+          const all3TablesHtml = grouped3.map(renderTransposedGroupHtml).join('');
 
           document.getElementById('boardPreview').innerHTML = `
             <div class="p-2.5 sm:p-3.5 space-y-3.5 bg-[#F4F7FA]">
@@ -1540,43 +1684,18 @@
                 </div>
               </div>
 
-              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                <div class="px-3.5 py-2.5 bg-[#0F172A] text-white flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 class="text-xs sm:text-sm font-black uppercase">2. MA TRẬN CHI TIẾT TỪNG NGÀNH HÀNG THI ĐUA (SHEET BÁO CÁO)</h3>
-                    <p class="text-[10px] text-slate-300 mt-0.5">Đối chiếu Thực hiện · Dự kiến · Đánh giá TỐT / YẾU của từng nhân viên</p>
-                  </div>
-                  <label class="flex items-center gap-1.5 text-[11px] font-bold text-slate-200 bg-white/10 px-2.5 py-1.5 rounded-lg cursor-pointer select-none">
-                    <input id="chkOnlyWeak" type="checkbox" ${staffOnlyWeakFilter ? 'checked' : ''} class="rounded border-slate-400" />
-                    <span>Chỉ hiện môn có NV YẾU</span>
-                  </label>
+              <div class="bg-[#0F172A] text-white rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+                <div>
+                  <h3 class="text-xs sm:text-sm font-black uppercase">2. MA TRẬN THI ĐUA NHÂN VIÊN — CHIA 3 NHÓM (CE · ICT · DỊCH VỤ)</h3>
+                  <p class="text-[10px] text-slate-300 mt-0.5">Hàng: Nhân viên · Cột: Môn thi đua (TH · DK · ĐG) — Kho ${m.code} (${m.staffRows.length} NV · ${m.staffProgNames.length} môn)</p>
                 </div>
-                <div class="px-3.5 py-2 bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600">
-                  Đang hiển thị ma trận ngành hàng kho: <strong class="text-slate-900">${m.code} - ${m.name}</strong> (${m.staffRows.length} NV · ${m.staffProgNames.length} ngành hàng thi đua gộp chung)
-                </div>
-                <div class="overflow-x-auto">
-                  <table class="w-full border-collapse">
-                    <thead>
-                      <tr class="bg-[#1E293B] text-white">
-                        <th rowspan="2" class="py-2 px-2.5 text-left text-[11px] font-extrabold">Ngành Hàng Thi Đua</th>
-                        <th rowspan="2" class="py-2 px-2 text-center text-[11px] font-extrabold">Target NV</th>
-                        ${staffHeadersTop}
-                      </tr>
-                      <tr class="bg-slate-100 border-b border-slate-200">
-                        ${staffHeadersSub}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr class="bg-sky-50/70 border-b-2 border-slate-200">
-                        <td class="py-2.5 px-2.5 text-left text-xs font-black text-slate-900">1. DOANH THU QUY ĐỔI</td>
-                        <td class="py-2.5 px-2 text-center text-xs font-black text-sky-700">${fmtVi(m.staffAvgTarget, 1, 10000)}</td>
-                        ${revRowCells}
-                      </tr>
-                      ${matrixProgRowsHtml || `<tr><td colspan="${2 + m.staffRows.length * 3}" class="py-5 text-center text-xs text-slate-400">Gửi ảnh Thi đua nhân viên để AI tự điền ma trận ngành hàng.</td></tr>`}
-                    </tbody>
-                  </table>
-                </div>
+                <label class="flex items-center gap-1.5 text-[11px] font-bold text-slate-200 bg-white/10 px-2.5 py-1.5 rounded-lg cursor-pointer select-none">
+                  <input id="chkOnlyWeak" type="checkbox" ${staffOnlyWeakFilter ? 'checked' : ''} class="rounded border-slate-400" />
+                  <span>Chỉ hiện môn có NV YẾU</span>
+                </label>
               </div>
+
+              ${all3TablesHtml}
             </div>`;
 
           const chkWeak = document.getElementById('chkOnlyWeak');
@@ -1699,19 +1818,19 @@
           const nvCount = Math.max(1, rows.length);
           const storeTgtDisplay = isStLK ? m.targetMonth : m.targetToday;
           const formulaPill = `Target ${isStLK ? 'Tháng' : 'Ngày'}: ${fmtVi(storeTgtDisplay, 0)} Tr · Target NV = ⌈${fmtVi(storeTgtDisplay, 0)} ÷ ${nvCount} NV⌉ = ${fmtVi(m.staffAvgTarget, 0)} Tr`;
-          const progNames = (m.staffProgNames || []).filter(pName => {
-            if (!staffOnlyWeakFilter) return true;
-            return rows.some(r => { const p = r.progMap[pName]; return !p || !p.pass; });
-          });
+          const grouped3 = groupStaffPrograms3(m.staffProgNames, rows, staffOnlyWeakFilter);
+          const activeGroups = grouped3.filter(g => g.cols.length > 0);
+          const groupsToDraw = activeGroups.length ? activeGroups : grouped3;
 
           const sec1HeaderH = 110, sec1ThH = 100, sec1RowH = 112;
           const sec1H = sec1HeaderH + sec1ThH + Math.max(1, rows.length) * sec1RowH;
 
-          const sec2BannerH = 128, sec2InfoH = 74, sec2ThH = 132, sec2RowH = 92;
-          const sec2H = sec2BannerH + sec2InfoH + sec2ThH + (1 + progNames.length) * sec2RowH;
+          const grpBannerH = 92, grpThH = 156, grpRowH = 94, grpGap = 44;
+          const calcGrpH = (g) => g.cols.length ? (grpBannerH + grpThH + Math.max(1, rows.length) * grpRowH) : (grpBannerH + 80);
+          const totalGroupsH = groupsToDraw.reduce((acc, g) => acc + calcGrpH(g) + grpGap, 0);
 
           const footerH = 110;
-          const H = 64 + sec1H + 56 + sec2H + 48 + footerH + 64;
+          const H = 64 + sec1H + 56 + totalGroupsH + 16 + footerH + 64;
 
           const canvas = document.getElementById('exportCanvas');
           canvas.width = W; canvas.height = H;
@@ -1719,6 +1838,7 @@
 
           ctx.fillStyle = '#F4F7FA'; ctx.fillRect(0, 0, W, H);
 
+          // ---- SECTION 1: STAFF SUMMARY ----
           let curY = 64;
           ctx.save();
           roundRect(ctx, padX, curY, tableW, sec1H, 28); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.clip();
@@ -1738,8 +1858,8 @@
 
           const s1ThY = curY + sec1HeaderH;
           ctx.fillStyle = '#0F172A'; ctx.fillRect(padX, s1ThY, tableW, sec1ThH);
-          const s1Cols = [160, 740, 210, 210, 320, 340, 310, 512, 300, 290, 320];
-          const s1Hdrs = ['HẠNG', 'MÃ NV - HỌ VÀ TÊN', 'KHO', 'SL BÁN', `DT QĐ ${isStLK ? 'LK' : 'NGÀY'}`, 'TARGET NV', 'DT DỰ KIẾN', '% HT TARGET', 'DT TRẢ CHẬM', '% TRẢ CHẬM', '% MÔN ĐẠT'];
+          const s1Cols = [140, 660, 190, 190, 300, 310, 290, 472, 280, 270, 610];
+          const s1Hdrs = ['HẠNG', 'MÃ NV - HỌ VÀ TÊN', 'KHO', 'SL BÁN', `DT QĐ ${isStLK ? 'LK' : 'NGÀY'}`, 'TARGET NV', 'DT DỰ KIẾN', '% HT TARGET', 'DT TRẢ CHẬM', '% TRẢ CHẬM', '% MÔN THI ĐUA ĐẠT'];
           let hx = padX;
           s1Hdrs.forEach((h, i) => {
             ctx.fillStyle = '#FFFFFF'; ctx.font = `800 28px ${FONT}`;
@@ -1774,121 +1894,112 @@
             ctx.fillStyle = '#0F172A'; ctx.font = `800 38px ${FONT}`;
             ctx.fillText(fmtVi(r.dtProj, 1, 10000), x + s1Cols[6] / 2, cy); x += s1Cols[6];
 
-            const bx = x + 24, bw = s1Cols[7] - 180, bh = 28;
+            const bx = x + 20, bw = s1Cols[7] - 165, bh = 28;
             const barCol = r.onPace ? '#10B981' : (r.nearGoal ? '#F59E0B' : '#E11D48');
             roundRect(ctx, bx, cy - bh / 2, bw, bh, bh / 2); ctx.fillStyle = '#E2E8F0'; ctx.fill();
             const fp = Math.min(100, Math.max(r.htPct > 0 ? 4 : 0, r.htPct));
             if (fp > 0) { roundRect(ctx, bx, cy - bh / 2, (bw * fp) / 100, bh, bh / 2); ctx.fillStyle = barCol; ctx.fill(); }
-            ctx.fillStyle = '#0F172A'; ctx.textAlign = 'left'; ctx.font = `800 34px ${FONT}`;
-            ctx.fillText(fmtPct1(r.htPct), bx + bw + 18, cy); x += s1Cols[7];
+            ctx.fillStyle = '#0F172A'; ctx.textAlign = 'left'; ctx.font = `800 32px ${FONT}`;
+            ctx.fillText(fmtPct1(r.htPct), bx + bw + 14, cy); x += s1Cols[7];
 
             ctx.textAlign = 'center'; ctx.fillStyle = '#334155'; ctx.font = `700 36px ${FONT}`;
             ctx.fillText(fmtVi(r.dtTraCham, 1, 10000), x + s1Cols[8] / 2, cy); x += s1Cols[8];
             ctx.fillStyle = '#0369A1'; ctx.font = `700 36px ${FONT}`;
             ctx.fillText(fmtPct1(r.traChamPct), x + s1Cols[9] / 2, cy); x += s1Cols[9];
 
-            drawPill(ctx, x + s1Cols[10] / 2, cy, fmtPct1(r.progPassPct), r.progPassPct >= 50 ? '#16A34A' : '#D97706', 160, 48, 30);
+            const progLabel = `${fmtPct1(r.progPassPct)} (${r.passProgCount}/${r.totalProgCount} môn)`;
+            drawPill(ctx, x + s1Cols[10] / 2, cy, progLabel, r.progPassPct >= 50 ? '#16A34A' : '#D97706', 360, 52, 30);
           });
           ctx.restore();
           roundRect(ctx, padX, curY, tableW, sec1H, 28); ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 3; ctx.stroke();
 
           curY += sec1H + 56;
-          ctx.save();
-          roundRect(ctx, padX, curY, tableW, sec2H, 28); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.clip();
 
-          ctx.fillStyle = '#0F172A'; ctx.fillRect(padX, curY, tableW, sec2BannerH);
-          ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-          ctx.font = `900 44px ${FONT}`;
-          ctx.fillText('2. MA TRẬN CHI TIẾT TỪNG NGÀNH HÀNG THI ĐUA (SHEET BÁO CÁO)', padX + 40, curY + 48);
-          ctx.fillStyle = '#CBD5E1'; ctx.font = `500 30px ${FONT}`;
-          ctx.fillText('Đối chiếu Thực hiện · Dự kiến · Đánh giá TỐT / YẾU của từng nhân viên (Gộp chung tất cả ngành hàng)', padX + 40, curY + 96);
+          // ---- SECTION 2: 3 TRANSPOSED MATRIX TABLES (CE, ICT, DỊCH VỤ) ----
+          groupsToDraw.forEach(grp => {
+            const gH = calcGrpH(grp);
+            const cols = grp.cols;
+            ctx.save();
+            roundRect(ctx, padX, curY, tableW, gH, 28); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.clip();
 
-          const infoY = curY + sec2BannerH;
-          ctx.fillStyle = '#F8FAFC'; ctx.fillRect(padX, infoY, tableW, sec2InfoH);
-          ctx.fillStyle = '#334155'; ctx.font = `700 30px ${FONT}`;
-          ctx.fillText(`Đang hiển thị ma trận ngành hàng kho: ${m.code} - ${m.name} (${rows.length} NV · ${progNames.length} ngành hàng)`, padX + 40, infoY + sec2InfoH / 2);
+            ctx.fillStyle = grp.headerBg; ctx.fillRect(padX, curY, tableW, grpBannerH);
+            ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+            ctx.font = `900 40px ${FONT}`;
+            ctx.fillText(`${grp.title} — KHO ${m.code}`, padX + 40, curY + grpBannerH / 2);
+            ctx.textAlign = 'right'; ctx.font = `800 30px ${FONT}`;
+            ctx.fillText(`${cols.length} môn · ${rows.length} NV`, padX + tableW - 40, curY + grpBannerH / 2);
 
-          const mThY = infoY + sec2InfoH;
-          const nameColW = 760, tgtColW = 240;
-          const empColW = (tableW - nameColW - tgtColW) / nvCount;
-          const subW = empColW / 3;
+            if (!cols.length) {
+              ctx.fillStyle = '#64748B'; ctx.textAlign = 'center'; ctx.font = `600 30px ${FONT}`;
+              ctx.fillText('Chưa có dữ liệu môn thi đua trong nhóm này.', padX + tableW / 2, curY + grpBannerH + 40);
+              ctx.restore();
+              roundRect(ctx, padX, curY, tableW, gH, 28); ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 3; ctx.stroke();
+              curY += gH + grpGap;
+              return;
+            }
 
-          ctx.fillStyle = '#1E293B'; ctx.fillRect(padX, mThY, tableW, sec2ThH);
-          ctx.fillStyle = '#F1F5F9'; ctx.fillRect(padX + nameColW + tgtColW, mThY + 74, tableW - nameColW - tgtColW, 58);
-          ctx.fillStyle = '#FFFFFF'; ctx.font = `800 30px ${FONT}`; ctx.textAlign = 'left';
-          ctx.fillText('Ngành Hàng Thi Đua', padX + 32, mThY + sec2ThH / 2);
-          ctx.textAlign = 'center';
-          ctx.fillText('Target NV', padX + nameColW + tgtColW / 2, mThY + sec2ThH / 2);
+            const mThY = curY + grpBannerH;
+            const empColW = 660;
+            const progColW = (tableW - empColW) / cols.length;
+            const subW = progColW / 3;
 
-          rows.forEach((r, idx) => {
-            const ex = padX + nameColW + tgtColW + idx * empColW;
-            ctx.fillStyle = '#334155'; ctx.fillRect(ex, mThY, 2, 74);
-            ctx.fillStyle = '#FFFFFF'; ctx.font = `800 ${nvCount > 6 ? 24 : 28}px ${FONT}`; ctx.textAlign = 'center';
-            const shortName = nvCount > 6 ? `${r.id} - ${r.name.split(' ').slice(-2).join(' ')}` : `${r.id} - ${r.name}`;
-            ctx.fillText(shortName, ex + empColW / 2, mThY + 37);
+            ctx.fillStyle = grp.subBg; ctx.fillRect(padX, mThY, tableW, grpThH);
+            ctx.fillStyle = '#F1F5F9'; ctx.fillRect(padX + empColW, mThY + 104, tableW - empColW, 52);
 
-            ctx.fillStyle = '#CBD5E1'; ctx.fillRect(ex, mThY + 74, 2, 58);
-            ctx.fillStyle = '#475569'; ctx.font = `800 24px ${FONT}`;
-            ctx.fillText('TH', ex + subW * 0.5, mThY + 103);
-            ctx.fillText('DK', ex + subW * 1.5, mThY + 103);
-            ctx.fillText('ĐG', ex + subW * 2.5, mThY + 103);
-          });
+            ctx.fillStyle = '#FFFFFF'; ctx.font = `800 32px ${FONT}`; ctx.textAlign = 'left';
+            ctx.fillText(`Nhân Viên (${rows.length} NV)`, padX + 32, mThY + grpThH / 2);
 
-          let mRowY = mThY + sec2ThH;
-          const drawMatrixRow = (label, tgtVal, cellDataList, bgHex, isBoldRow) => {
-            const cy = mRowY + sec2RowH / 2;
-            ctx.fillStyle = bgHex; ctx.fillRect(padX, mRowY, tableW, sec2RowH);
-            ctx.fillStyle = '#E2E8F0'; ctx.fillRect(padX, mRowY, tableW, 2);
-            ctx.textAlign = 'left'; ctx.fillStyle = '#0F172A'; ctx.font = `${isBoldRow ? 900 : 700} 32px ${FONT}`;
-            ctx.fillText(label, padX + 32, cy);
-            ctx.textAlign = 'center'; ctx.fillStyle = '#0369A1'; ctx.font = `800 32px ${FONT}`;
-            ctx.fillText(fmtVi(tgtVal, 1, 10000), padX + nameColW + tgtColW / 2, cy);
+            cols.forEach((c, ci) => {
+              const cx0 = padX + empColW + ci * progColW;
+              ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(cx0, mThY, 2, 104);
+              ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center';
+              const hFs = cols.length >= 8 ? 22 : (cols.length >= 6 ? 25 : 28);
+              ctx.font = `800 ${hFs}px ${FONT}`;
+              const shortLabel = c.label.length > 26 ? c.label.slice(0, 25) + '…' : c.label;
+              ctx.fillText(`${ci + 1}. ${shortLabel}`, cx0 + progColW / 2, mThY + 38);
+              ctx.fillStyle = '#FDE68A'; ctx.font = `700 ${Math.max(20, hFs - 2)}px ${FONT}`;
+              ctx.fillText(`Target NV: ${fmtVi(c.targetNv, 1, 10000)} [${c.unit}]`, cx0 + progColW / 2, mThY + 76);
 
-            cellDataList.forEach((c, idx) => {
-              const ex = padX + nameColW + tgtColW + idx * empColW;
-              ctx.fillStyle = '#E2E8F0'; ctx.fillRect(ex, mRowY, 2, sec2RowH);
-              const fs = nvCount > 6 ? 26 : 30;
-              ctx.textAlign = 'center';
-              ctx.fillStyle = '#0F172A'; ctx.font = `800 ${fs}px ${FONT}`;
-              ctx.fillText(fmtVi(c.th, 1, 10000), ex + subW * 0.5, cy);
-              ctx.fillStyle = '#64748B'; ctx.font = `600 ${fs}px ${FONT}`;
-              ctx.fillText(fmtVi(c.dk, 1, 10000), ex + subW * 1.5, cy);
-              ctx.fillStyle = c.good ? '#16A34A' : '#DC2626'; ctx.font = `900 ${fs - 2}px ${FONT}`;
-              ctx.fillText(c.good ? 'TỐT' : 'YẾU', ex + subW * 2.5, cy);
+              ctx.fillStyle = '#CBD5E1'; ctx.fillRect(cx0, mThY + 104, 2, 52);
+              ctx.fillStyle = '#475569'; ctx.font = `800 22px ${FONT}`;
+              ctx.fillText('TH', cx0 + subW * 0.5, mThY + 130);
+              ctx.fillText('DK', cx0 + subW * 1.5, mThY + 130);
+              ctx.fillText('ĐG', cx0 + subW * 2.5, mThY + 130);
             });
-            mRowY += sec2RowH;
-          };
 
-          drawMatrixRow(
-            '1. DOANH THU QUY ĐỔI',
-            m.staffAvgTarget,
-            rows.map(r => ({ th: r.dtActual, dk: r.dtProj, good: r.onPace })),
-            '#F0F9FF',
-            true
-          );
+            let mRowY = mThY + grpThH;
+            rows.forEach((r, rIdx) => {
+              const cy = mRowY + grpRowH / 2;
+              ctx.fillStyle = rIdx % 2 === 0 ? '#FFFFFF' : '#F8FAFC'; ctx.fillRect(padX, mRowY, tableW, grpRowH);
+              ctx.fillStyle = '#E2E8F0'; ctx.fillRect(padX, mRowY, tableW, 2);
+              ctx.textAlign = 'left'; ctx.fillStyle = '#0F172A'; ctx.font = `800 32px ${FONT}`;
+              ctx.fillText(`${r.id} - ${r.name}`, padX + 32, cy);
 
-          progNames.forEach((pName, pIdx) => {
-            const sampleP = rows.map(r => r.progMap[pName]).find(Boolean);
-            const tgtNv = sampleP ? sampleP.target : 0;
-            drawMatrixRow(
-              `${pIdx + 1}. ${pName}`,
-              tgtNv,
-              rows.map(r => {
-                const p = r.progMap[pName] || { actual: 0, proj: 0, pass: false };
-                return { th: p.actual, dk: p.proj, good: p.pass };
-              }),
-              pIdx % 2 === 0 ? '#FFFFFF' : '#F8FAFC',
-              false
-            );
+              cols.forEach((c, ci) => {
+                const cx0 = padX + empColW + ci * progColW;
+                ctx.fillStyle = '#E2E8F0'; ctx.fillRect(cx0, mRowY, 2, grpRowH);
+                const p = r.progMap[c.rawName] || { actual: 0, proj: 0, pass: false };
+                const fs = cols.length >= 8 ? 24 : (cols.length >= 6 ? 27 : 30);
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#0F172A'; ctx.font = `800 ${fs}px ${FONT}`;
+                ctx.fillText(fmtVi(p.actual, 1, 10000), cx0 + subW * 0.5, cy);
+                ctx.fillStyle = '#64748B'; ctx.font = `600 ${fs}px ${FONT}`;
+                ctx.fillText(fmtVi(p.proj, 1, 10000), cx0 + subW * 1.5, cy);
+                ctx.fillStyle = p.pass ? '#16A34A' : '#DC2626'; ctx.font = `900 ${Math.max(20, fs - 2)}px ${FONT}`;
+                ctx.fillText(p.pass ? 'TỐT' : 'YẾU', cx0 + subW * 2.5, cy);
+              });
+              mRowY += grpRowH;
+            });
+
+            ctx.restore();
+            roundRect(ctx, padX, curY, tableW, gH, 28); ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 3; ctx.stroke();
+            curY += gH + grpGap;
           });
 
-          ctx.restore();
-          roundRect(ctx, padX, curY, tableW, sec2H, 28); ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 3; ctx.stroke();
-
-          curY += sec2H + 48;
+          curY += 16;
           roundRect(ctx, padX, curY, tableW, footerH, 20); ctx.fillStyle = '#E2E8F0'; ctx.fill();
           ctx.fillStyle = '#475569'; ctx.textAlign = 'left'; ctx.font = `500 30px ${FONT}`;
-          ctx.fillText(`Kho ${m.code} (${m.name}) · ${m.cluster} · Cập nhật ${m.dateStr} lúc ${m.timeStr} · ${rows.length} nhân sự (đã loại N/A) · 4K (3840px).`, padX + 40, curY + 55);
+          ctx.fillText(`Kho ${m.code} (${m.name}) · ${m.cluster} · Cập nhật ${m.dateStr} lúc ${m.timeStr} · ${rows.length} nhân sự (đã loại N/A) · 3 Nhóm (CE · ICT · Dịch Vụ) · 4K (3840px).`, padX + 40, curY + 55);
           return canvas;
         }
         const rows = isLuyKe ? m.lkRows : m.rtRows;
