@@ -52,13 +52,17 @@ export default async function handler(req, res) {
       ? `Danh sách nhân viên chuẩn của siêu thị ${storeCode}: ${roster.map(r => `${r.id} - ${r.name}`).join('; ')}.`
       : '';
     const periodLabel = staffPeriod === 'realtime' ? 'REALTIME NGÀY HÔM NAY' : 'LŨY KẾ THÁNG';
-    prompt = `Trích xuất chính xác 100% số liệu SỨC KHỎE NHÂN VIÊN (${periodLabel}) từ các ảnh chụp màn hình app BI (Doanh thu nhân viên và/hoặc BC Thi đua). Bỏ qua chữ watermark chéo nền.
+    prompt = `Trích xuất chính xác 100% số liệu SỨC KHỎE NHÂN VIÊN (${periodLabel}) từ các ảnh chụp màn hình app BI / Web BI / Excel. Bỏ qua chữ watermark chéo nền.
+HỖ TRỢ TỰ ĐỘNG CẢ 2 ĐỊNH DẠNG ẢNH:
+- ĐỊNH DẠNG A (ẢNH DỌC THEO CHƯƠNG TRÌNH — App BI dọc): Mỗi khối là 1 chương trình thi đua (kèm Thực hiện / Target siêu thị), bên dưới liệt kê các dòng nhân viên.
+- ĐỊNH DẠNG B (ẢNH MA TRẬN NGANG NHIỀU CỘT — 38+ cột): Hàng là từng Nhân viên (hoặc Ngành hàng) và các Cột là Doanh thu (SL bán, DT QĐ, Target NV, DT trả chậm, % Trả chậm, TLPVTC) + từng Ngành hàng thi đua (cột TH / Target / % HT hoặc từng cột ngành hàng riêng lẻ). Đọc thật kỹ tiêu đề từng cột từ trái sang phải, KHÔNG bỏ sót cột nào và KHÔNG lệch cột giữa các nhân viên.
+
 QUY TẮC BẮT BUỘC:
 1) LOẠI BỎ hoàn toàn dòng N/A, Chưa phân bổ, Khác, hoặc dòng Tổng siêu thị khỏi mảng staff.
 2) ${rosterHint} Hãy khớp đúng mã nhân viên và họ tên tiếng Việt có dấu theo danh sách trên.
 3) Đọc đủ: SL bán (slBan), DT quy đổi thực hiện (dtActual, đơn vị triệu), Target NV (dtTarget nếu có), DT trả chậm (dtTraCham, đơn vị triệu), % Trả chậm (traChamPct), TLPVTC (tlpvtcPct).
-4) QUAN TRỌNG NHẤT — MẢNG "storePrograms": Đọc ĐỦ 100% TẤT CẢ các chương trình thi đua xuất hiện trong ảnh BC Thi đua, BAO GỒM CẢ những chương trình có Thực hiện = 0,00 hoặc ghi "Chưa có số nhân viên cho chương trình này" (KHÔNG ĐƯỢC BỎ SÓT BẤT KỲ MÔN NÀO, KHÔNG phân biệt chính/phụ). Mỗi phần tử gồm tên chương trình (name), đơn vị (DT hoặc SL) và Target siêu thị (storeTarget).
-5) Trong mảng staff[].programs, ghi các chương trình mà nhân viên đó có số liệu (dùng tên chương trình giống hệt trong storePrograms).
+4) QUAN TRỌNG NHẤT — MẢNG "storePrograms": Đọc ĐỦ 100% TẤT CẢ các chương trình / cột ngành hàng thi đua xuất hiện trong ảnh, BAO GỒM CẢ những môn có Thực hiện = 0,00, ô trống, hoặc ghi "Chưa có số nhân viên cho chương trình này" (KHÔNG ĐƯỢC BỎ SÓT BẤT KỲ MÔN NÀO, KHÔNG phân biệt chính/phụ). Mỗi phần tử gồm tên chương trình (name), đơn vị (DT hoặc SL) và Target siêu thị (storeTarget — nếu ảnh chỉ có Target NV thì ghi storeTarget = targetNV * số NV hoặc để 0 và ghi target vào từng NV).
+5) Trong mảng staff[].programs, ghi số liệu từng ngành hàng của nhân viên đó (dùng tên chương trình giống hệt trong storePrograms; nếu ô là 0 hoặc trống vẫn có thể ghi actual: 0).
 Trả về ĐÚNG 1 JSON object:
 {"dateStr":"DD/MM/YYYY hoặc null","timeStr":"HH:MM hoặc null","elapsedDays":số nguyên hoặc null,"totalDays":số nguyên hoặc null,"storePrograms":[{"name":"tên chương trình","unit":"DT hoặc SL","storeTarget":số target siêu thị}],"staff":[{"id":"mã NV","name":"họ tên tiếng Việt","slBan":số nguyên hoặc null,"dtActual":số triệu hoặc null,"dtTarget":số triệu hoặc null,"dtTraCham":số triệu hoặc null,"traChamPct":số % hoặc null,"tlpvtcPct":số % hoặc null,"programs":[{"name":"tên chương trình","unit":"DT hoặc SL","actual":số,"target":số}]}]}`;
   } else {
