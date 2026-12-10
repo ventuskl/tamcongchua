@@ -1472,6 +1472,7 @@
           items: [
             { label: 'Tablet & Điện thoại Android', unit: 'DT', match: ['tablet', 'android'] },
             { label: 'Điện thoại Vivo & Realme', unit: 'DT', match: ['vivo', 'realme'] },
+            { label: 'Điện thoại Oppo', unit: 'DT', match: ['oppo'] },
             { label: 'Laptop', unit: 'DT', match: ['laptop'] },
             { label: 'Loa', unit: 'DT', match: ['loa'] }
           ]
@@ -1556,7 +1557,7 @@
           };
           if (/tivi|tu lanh|may giat|may lanh|loc nuoc|gia dung|bep|noi|quat|samsung|panasonic|lg|aqua|toshiba/.test(k)) {
             buckets[0].cols.push(colObj);
-          } else if (/dien thoai|iphone|apple|laptop|tablet|dong ho|smartwatch|phu kien|tai nghe|loa/.test(k)) {
+          } else if (/dien thoai|oppo|iphone|apple|laptop|tablet|dong ho|smartwatch|phu kien|tai nghe|loa/.test(k)) {
             buckets[1].cols.push(colObj);
           } else {
             buckets[2].cols.push(colObj);
